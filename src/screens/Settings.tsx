@@ -1,9 +1,9 @@
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, setLedgerIncome, addUserRule, exportJSON, importJSON, getCurrentLedgerId, addCard, updateCard, deleteCard } from "../lib/db";
+import { db, setLedgerIncome, addUserRule, exportJSON, importJSON, getCurrentLedgerId, addCard, updateCard, deleteCard, addMember, deleteMember } from "../lib/db";
 import { DEFAULT_CATEGORIES } from "../lib/defaults";
-import { useCards } from "../hooks/useLiveData";
+import { useCards, useMembers } from "../hooks/useLiveData";
 
 export default function Settings() {
   const nav = useNavigate();
@@ -13,6 +13,8 @@ export default function Settings() {
     return lid != null ? (await db.ledgers.get(lid))?.monthlyIncome ?? 0 : 0;
   }, []) ?? 0;
   const cards = useCards();
+  const members = useMembers();
+  const [memberName, setMemberName] = useState("");
   const [kw, setKw] = useState("");
   const [cat, setCat] = useState(DEFAULT_CATEGORIES[0].name);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -95,6 +97,22 @@ export default function Settings() {
           }}>
           <i className="ti ti-plus text-sm" aria-hidden="true" /> 카드 추가
         </button>
+      </div>
+
+      <div className="bg-white border border-neutral-200 rounded-xl overflow-hidden mb-3">
+        <p className="px-3 py-2.5 text-[11px] text-neutral-500 border-b border-neutral-200">구성원 (이 가계부)</p>
+        {members.map((mm) => (
+          <div key={mm.id} className="flex justify-between items-center px-3 py-2 text-xs border-b border-neutral-100 last:border-0">
+            <span>{mm.name}</span>
+            <button aria-label="삭제" onClick={() => deleteMember(mm.id!)}><i className="ti ti-trash text-neutral-300" aria-hidden="true" /></button>
+          </div>
+        ))}
+        <div className="flex items-center gap-2 px-3 py-2">
+          <input value={memberName} onChange={(e) => setMemberName(e.target.value)} placeholder="이름 (예: 배우자)"
+            className="flex-1 text-xs border border-neutral-200 rounded px-2 py-1 outline-none" />
+          <button className="text-xs text-[color:var(--accent)]"
+            onClick={async () => { const lid = await getCurrentLedgerId(); if (lid != null && memberName) { await addMember(lid, memberName); setMemberName(""); } }}>추가</button>
+        </div>
       </div>
 
       <button onClick={download} className="w-full flex items-center gap-2 bg-white border border-neutral-200 rounded-xl px-3 py-3 text-sm mb-2">
