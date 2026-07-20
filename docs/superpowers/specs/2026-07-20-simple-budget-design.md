@@ -121,11 +121,13 @@ MVP 출시 이후 확장. 지금 로컬 구조를 유지한 채 순서대로 A �
   - **통장에 더 넣어야 할 돈** = 그 창의 `pending` 합계 (= 결제예정액 − 선입금분).
 - 지출에 `cardId`(선택) 추가. 입력 시 기본 카드 자동 선택, 칩으로 변경.
 
-## v2-C. 지출 담당자 태깅
+## v2-C. 지출 참여자 태깅 (다중 선택)
 
-- 가계부마다 구성원 등록(예: 나, 배우자).
-- 지출 담당자: `나(me)` / `공동(shared)` / `특정 구성원(member)`. 기본값은 `나`.
-- 내역 필터·집계로 "누가 얼마 썼나" 확인.
+- 가계부마다 구성원 등록(예: 나, 배우자, 자녀).
+- 지출마다 **참여자를 여러 명 선택**: 나 + 구성원들 중 다수. 5명 중 3명이면 그 3명만 선택 → 실제 이름으로 표시("나·배우자·자녀"). 기본값은 "나만".
+- (이진 플래그 "공동"은 폐기 — N명·부분 공유를 표현 못 해서. 전원 선택 = 예전의 "공동".)
+- **금액 분할·정산은 범위 밖**(a안): 누가 같이 썼는지 태그·필터만. 분할 정산은 추후.
+- 내역 필터: 전체 / 나 / 각 구성원. "나" = 내가 참여한 지출, 구성원 = 그 사람이 참여한 지출.
 - 이 로컬 구성원 모델은 이후 v3 실시간 공유에서 실제 사용자 계정으로 확장되는 발판.
 
 ## v2 데이터 모델 변경 (Dexie v1 → v2 마이그레이션)
@@ -133,7 +135,7 @@ MVP 출시 이후 확장. 지금 로컬 구조를 유지한 채 순서대로 A �
 - **신규 Ledger:** `{ id, name, monthlyIncome, createdAt }`.
 - **신규 Card:** `{ id, name, type: "credit"|"check", color, isDefault, paymentDay, cycleStartDay, paymentMonthOffset }`. (전역)
 - **신규 Member:** `{ id, ledgerId, name }`.
-- **Transaction 추가 필드:** `ledgerId`, `cardId?`, `payerType: "me"|"shared"|"member"`, `payerMemberId?`, `settlement?: "pending"|"paid"|"prefunded"`.
+- **Transaction 추가 필드:** `ledgerId`, `cardId?`, `includesMe: boolean`, `participantMemberIds: number[]`, `settlement?: "pending"|"paid"|"prefunded"`. (구 `payerType`/`payerMemberId`는 v3 마이그레이션에서 변환·폐기)
 - **Settings 변경:** `monthlyIncome` 제거(→ Ledger로 이동), `currentLedgerId` 추가.
 - **마이그레이션:** 기존 Settings.monthlyIncome을 가진 기본 Ledger("기본 가계부") 생성 → 모든 기존 거래에 그 ledgerId 부여, `payerType:"me"` 기본값 → `currentLedgerId` 설정.
 

@@ -31,7 +31,7 @@ describe("db", () => {
     const lid = await getCurrentLedgerId();
     await addTransaction({
       ledgerId: lid!, amount: 5000, description: "스벅", category: "카페/간식",
-      rawText: "스벅 5천", date: "2026-07-20", createdAt: Date.now(), payerType: "me",
+      rawText: "스벅 5천", date: "2026-07-20", createdAt: Date.now(), includesMe: true, participantMemberIds: [],
     });
     const txs = await listTransactions(lid!);
     expect(txs).toHaveLength(1);

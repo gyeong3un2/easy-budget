@@ -3,7 +3,7 @@ import { parseExpense } from "../lib/parser";
 import { categorize } from "../lib/categorizer";
 import { addTransaction, getRules, addUserRule, getCurrentLedgerId, listCards, getDefaultCard, listMembers } from "../lib/db";
 import { DEFAULT_CATEGORIES } from "../lib/defaults";
-import { CategoryRule, Card, PayerType } from "../types";
+import { CategoryRule, Card } from "../types";
 
 export default function QuickAddSheet({ onClose }: { onClose: () => void }) {
   const [text, setText] = useState("");
@@ -12,8 +12,8 @@ export default function QuickAddSheet({ onClose }: { onClose: () => void }) {
   const [cards, setCards] = useState<Card[]>([]);
   const [cardId, setCardId] = useState<number | undefined>(undefined);
   const [members, setMembers] = useState<{ id?: number; name: string }[]>([]);
-  const [payerType, setPayerType] = useState<PayerType>("me");
-  const [payerMemberId, setPayerMemberId] = useState<number | undefined>(undefined);
+  const [includesMe, setIncludesMe] = useState(true);
+  const [participantIds, setParticipantIds] = useState<number[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -43,8 +43,8 @@ export default function QuickAddSheet({ onClose }: { onClose: () => void }) {
       rawText: text,
       date: new Date().toISOString().slice(0, 10),
       createdAt: Date.now(),
-      payerType,
-      payerMemberId: payerType === "member" ? payerMemberId : undefined,
+      includesMe,
+      participantMemberIds: participantIds,
       cardId,
       settlement: cards.find((c) => c.id === cardId)?.type === "credit" ? "pending" : undefined,
     });
@@ -81,16 +81,18 @@ export default function QuickAddSheet({ onClose }: { onClose: () => void }) {
             ))}
           </div>
         )}
-        <div className="flex gap-2 justify-center flex-wrap mb-4">
-          <button onClick={() => setPayerType("me")}
-            className={`text-xs rounded-full px-3 py-1.5 border ${payerType === "me" ? "bg-[color:var(--bg-accent)] border-[color:var(--accent)] text-[color:var(--accent)]" : "border-neutral-200 text-neutral-600"}`}>나</button>
-          <button onClick={() => setPayerType("shared")}
-            className={`text-xs rounded-full px-3 py-1.5 border ${payerType === "shared" ? "bg-[color:var(--bg-accent)] border-[color:var(--accent)] text-[color:var(--accent)]" : "border-neutral-200 text-neutral-600"}`}>공동</button>
-          {members.map((mm) => (
-            <button key={mm.id} onClick={() => { setPayerType("member"); setPayerMemberId(mm.id); }}
-              className={`text-xs rounded-full px-3 py-1.5 border ${payerType === "member" && payerMemberId === mm.id ? "bg-[color:var(--bg-accent)] border-[color:var(--accent)] text-[color:var(--accent)]" : "border-neutral-200 text-neutral-600"}`}>{mm.name}</button>
-          ))}
+        <div className="flex gap-2 justify-center flex-wrap mb-1">
+          <button onClick={() => setIncludesMe((v) => !v)}
+            className={`text-xs rounded-full px-3 py-1.5 border ${includesMe ? "bg-[color:var(--bg-accent)] border-[color:var(--accent)] text-[color:var(--accent)]" : "border-neutral-200 text-neutral-600"}`}>나</button>
+          {members.map((mm) => {
+            const on = participantIds.includes(mm.id!);
+            return (
+              <button key={mm.id} onClick={() => setParticipantIds((ids) => on ? ids.filter((x) => x !== mm.id) : [...ids, mm.id!])}
+                className={`text-xs rounded-full px-3 py-1.5 border ${on ? "bg-[color:var(--bg-accent)] border-[color:var(--accent)] text-[color:var(--accent)]" : "border-neutral-200 text-neutral-600"}`}>{mm.name}</button>
+            );
+          })}
         </div>
+        {members.length > 0 && <p className="text-[10px] text-neutral-400 text-center mb-3">함께 쓴 사람을 모두 선택</p>}
         <button onClick={save} disabled={!parsed.amount}
           className="w-full flex items-center justify-center gap-1.5 bg-[color:var(--accent)] disabled:opacity-40 text-white rounded-xl py-3 text-sm font-medium">
           <i className="ti ti-check text-lg" aria-hidden="true" /> 저장

@@ -1,4 +1,3 @@
-export type PayerType = "me" | "shared" | "member";
 export type Settlement = "pending" | "paid" | "prefunded";
 export type CardType = "credit" | "check";
 
@@ -12,8 +11,8 @@ export interface Transaction {
   date: string;          // yyyy-mm-dd
   createdAt: number;
   cardId?: number;
-  payerType: PayerType;  // 기본 "me"
-  payerMemberId?: number;
+  includesMe: boolean;             // 내가 참여했는지 (기본 true)
+  participantMemberIds: number[];  // 함께한 구성원 id들
   settlement?: Settlement; // 신용카드일 때만 의미
 }
 

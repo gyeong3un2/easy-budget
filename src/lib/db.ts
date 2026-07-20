@@ -38,6 +38,30 @@ export class BudgetDB extends Dexie {
         });
         await tx.table("settings").update(1, { currentLedgerId: ledgerId });
       });
+    this.version(3)
+      .stores({
+        transactions: "++id, date, category, ledgerId, cardId",
+        rules: "++id, keyword, source",
+        settings: "id",
+        ledgers: "++id",
+        cards: "++id, isDefault",
+        members: "++id, ledgerId",
+      })
+      .upgrade(async (tx) => {
+        await tx.table("transactions").toCollection().modify((t: any) => {
+          if (t.includesMe === undefined) {
+            if (t.payerType === "member") {
+              t.includesMe = false;
+              t.participantMemberIds = t.payerMemberId != null ? [t.payerMemberId] : [];
+            } else {
+              t.includesMe = true;
+              t.participantMemberIds = [];
+            }
+          }
+          delete t.payerType;
+          delete t.payerMemberId;
+        });
+      });
   }
 }
 

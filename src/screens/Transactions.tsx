@@ -13,13 +13,19 @@ export default function Transactions() {
   const filtered = txs.filter((t) => {
     const textOk = t.description.includes(q) || t.category.includes(q);
     let payerOk = true;
-    if (payerFilter === "me") payerOk = t.payerType === "me";
-    else if (payerFilter === "shared") payerOk = t.payerType === "shared";
-    else if (payerFilter.startsWith("member:")) payerOk = t.payerType === "member" && t.payerMemberId === Number(payerFilter.slice(7));
+    if (payerFilter === "me") payerOk = t.includesMe;
+    else if (payerFilter.startsWith("member:")) payerOk = (t.participantMemberIds ?? []).includes(Number(payerFilter.slice(7)));
     return textOk && payerOk;
   });
-  const payerLabel = (t: typeof txs[number]) =>
-    t.payerType === "me" ? "나" : t.payerType === "shared" ? "공동" : members.find((mm) => mm.id === t.payerMemberId)?.name ?? "구성원";
+  const participantsLabel = (t: typeof txs[number]) => {
+    const names: string[] = [];
+    if (t.includesMe) names.push("나");
+    for (const id of t.participantMemberIds ?? []) {
+      const m = members.find((mm) => mm.id === id);
+      if (m) names.push(m.name);
+    }
+    return names.join("·") || "-";
+  };
   const grouped = filtered.reduce<Record<string, typeof txs>>((acc, t) => {
     (acc[t.date] ??= []).push(t);
     return acc;
@@ -42,7 +48,7 @@ export default function Transactions() {
       </div>
 
       <div className="flex gap-1.5 flex-wrap mb-2">
-        {([["all", "전체"], ["me", "나"], ["shared", "공동"], ...members.map((mm) => [`member:${mm.id}`, mm.name] as [string, string])] as [string, string][]).map(([v, label]) => (
+        {([["all", "전체"], ["me", "나"], ...members.map((mm) => [`member:${mm.id}`, mm.name] as [string, string])] as [string, string][]).map(([v, label]) => (
           <button key={v} onClick={() => setPayerFilter(v)}
             className={`text-xs rounded-full px-2.5 py-1 border ${payerFilter === v ? "bg-[color:var(--bg-accent)] border-[color:var(--accent)] text-[color:var(--accent)]" : "border-neutral-200 text-neutral-500"}`}>{label}</button>
         ))}
@@ -57,7 +63,7 @@ export default function Transactions() {
                 <i className={`ti ti-${iconOf(t.category)} text-lg text-neutral-600`} aria-hidden="true" />
               </div>
               <div className="flex-1">
-                <p className="text-sm">{t.description || "(내용 없음)"} <span className="text-[10px] text-neutral-400">· {payerLabel(t)}</span></p>
+                <p className="text-sm">{t.description || "(내용 없음)"} <span className="text-[10px] text-neutral-400">· {participantsLabel(t)}</span></p>
                 {editing === t.id ? (
                   <select autoFocus defaultValue={t.category} className="text-[11px] text-neutral-500 bg-transparent"
                     onChange={(e) => changeCategory(t.id!, t.description, e.target.value)}
