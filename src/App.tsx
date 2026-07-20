@@ -6,6 +6,7 @@ import QuickAddSheet from "./components/QuickAddSheet";
 import Home from "./screens/Home";
 import Transactions from "./screens/Transactions";
 import Settings from "./screens/Settings";
+import Cards from "./screens/Cards";
 
 export default function App() {
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -16,6 +17,7 @@ export default function App() {
         <Route path="/" element={<Home />} />
         <Route path="/history" element={<Transactions />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/cards" element={<Cards />} />
       </Routes>
       <BottomNav onAdd={() => setSheetOpen(true)} />
       {sheetOpen && <QuickAddSheet onClose={() => setSheetOpen(false)} />}
