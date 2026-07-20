@@ -1,13 +1,16 @@
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, setMonthlyIncome, addUserRule, exportJSON, importJSON } from "../lib/db";
+import { db, setLedgerIncome, addUserRule, exportJSON, importJSON, getCurrentLedgerId } from "../lib/db";
 import { DEFAULT_CATEGORIES } from "../lib/defaults";
 
 export default function Settings() {
   const nav = useNavigate();
   const rules = useLiveQuery(() => db.rules.toArray(), []) ?? [];
-  const income = useLiveQuery(async () => (await db.settings.get(1))?.monthlyIncome ?? 0, []) ?? 0;
+  const income = useLiveQuery(async () => {
+    const lid = (await db.settings.get(1))?.currentLedgerId;
+    return lid != null ? (await db.ledgers.get(lid))?.monthlyIncome ?? 0 : 0;
+  }, []) ?? 0;
   const [kw, setKw] = useState("");
   const [cat, setCat] = useState(DEFAULT_CATEGORIES[0].name);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -34,7 +37,10 @@ export default function Settings() {
       <div className="bg-white border border-neutral-200 rounded-xl p-4 mb-3">
         <p className="text-[11px] text-neutral-500 mb-1">월 수입</p>
         <input type="number" defaultValue={income || ""} placeholder="0"
-          onBlur={(e) => setMonthlyIncome(Number(e.target.value) || 0)}
+          onBlur={async (e) => {
+            const lid = await getCurrentLedgerId();
+            if (lid != null) await setLedgerIncome(lid, Number(e.target.value) || 0);
+          }}
           className="text-xl font-medium outline-none w-full" />
       </div>
 

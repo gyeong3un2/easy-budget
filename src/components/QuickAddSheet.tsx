@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { parseExpense } from "../lib/parser";
 import { categorize } from "../lib/categorizer";
-import { addTransaction, getRules, addUserRule } from "../lib/db";
+import { addTransaction, getRules, addUserRule, getCurrentLedgerId } from "../lib/db";
 import { DEFAULT_CATEGORIES } from "../lib/defaults";
 import { CategoryRule } from "../types";
 
@@ -22,13 +22,17 @@ export default function QuickAddSheet({ onClose }: { onClose: () => void }) {
   async function save() {
     if (parsed.amount == null || parsed.amount <= 0) return;
     if (override && parsed.description) await addUserRule(parsed.description, override);
+    const ledgerId = await getCurrentLedgerId();
+    if (ledgerId == null) return;
     await addTransaction({
+      ledgerId,
       amount: parsed.amount,
       description: parsed.description,
       category,
       rawText: text,
       date: new Date().toISOString().slice(0, 10),
       createdAt: Date.now(),
+      payerType: "me",
     });
     onClose();
   }

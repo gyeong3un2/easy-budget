@@ -3,7 +3,7 @@ import { monthlyTotal, topCategories, incomeRatio } from "../src/lib/aggregate";
 import { Transaction } from "../src/types";
 
 const tx = (date: string, amount: number, category: string): Transaction => ({
-  amount, category, date, description: "", rawText: "", createdAt: 0,
+  ledgerId: 1, amount, category, date, description: "", rawText: "", createdAt: 0, payerType: "me",
 });
 
 const data: Transaction[] = [

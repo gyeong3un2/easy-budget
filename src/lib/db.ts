@@ -159,7 +159,7 @@ export async function exportJSON(): Promise<string> {
 }
 export async function importJSON(json: string): Promise<void> {
   const d = JSON.parse(json);
-  await db.transaction("rw", db.transactions, db.rules, db.settings, db.ledgers, db.cards, db.members, async () => {
+  await db.transaction("rw", [db.transactions, db.rules, db.settings, db.ledgers, db.cards, db.members], async () => {
     await Promise.all([
       db.transactions.clear(), db.rules.clear(), db.settings.clear(),
       db.ledgers.clear(), db.cards.clear(), db.members.clear(),

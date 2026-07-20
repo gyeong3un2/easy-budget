@@ -1,12 +1,16 @@
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useTransactions, useIncome } from "../hooks/useLiveData";
+import { useTransactions, useCurrentLedger } from "../hooks/useLiveData";
 import { monthlyTotal, topCategories, incomeRatio } from "../lib/aggregate";
 import { DEFAULT_CATEGORIES } from "../lib/defaults";
+import LedgerSwitcher from "../components/LedgerSwitcher";
 
 export default function Home() {
   const nav = useNavigate();
+  const [switcherOpen, setSwitcherOpen] = useState(false);
   const txs = useTransactions();
-  const income = useIncome();
+  const ledger = useCurrentLedger();
+  const income = ledger?.monthlyIncome ?? 0;
   const now = new Date();
   const y = now.getFullYear();
   const m = now.getMonth() + 1;
@@ -20,11 +24,20 @@ export default function Home() {
 
   return (
     <div className="p-4">
+      {switcherOpen && <LedgerSwitcher onClose={() => setSwitcherOpen(false)} />}
+
       <div className="flex items-center justify-between mb-3">
-        <span className="text-[15px] font-medium">{m}월</span>
-        <button aria-label="설정" onClick={() => nav("/settings")}>
-          <i className="ti ti-settings text-xl text-neutral-400" aria-hidden="true" />
+        <button className="flex items-center gap-1 text-[15px] font-medium" onClick={() => setSwitcherOpen(true)}>
+          {ledger?.name ?? "가계부"} · {m}월 <i className="ti ti-chevron-down text-base text-neutral-400" aria-hidden="true" />
         </button>
+        <div className="flex items-center gap-3">
+          <button aria-label="카드" onClick={() => nav("/cards")}>
+            <i className="ti ti-credit-card text-xl text-neutral-400" aria-hidden="true" />
+          </button>
+          <button aria-label="설정" onClick={() => nav("/settings")}>
+            <i className="ti ti-settings text-xl text-neutral-400" aria-hidden="true" />
+          </button>
+        </div>
       </div>
 
       <div className="bg-white border border-neutral-200 rounded-xl p-5 text-center">
