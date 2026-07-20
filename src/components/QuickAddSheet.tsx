@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { parseExpense } from "../lib/parser";
 import { categorize } from "../lib/categorizer";
-import { addTransaction, getRules, addUserRule, getCurrentLedgerId, listCards, getDefaultCard } from "../lib/db";
+import { addTransaction, getRules, addUserRule, getCurrentLedgerId, listCards, getDefaultCard, listMembers } from "../lib/db";
 import { DEFAULT_CATEGORIES } from "../lib/defaults";
-import { CategoryRule, Card } from "../types";
+import { CategoryRule, Card, PayerType } from "../types";
 
 export default function QuickAddSheet({ onClose }: { onClose: () => void }) {
   const [text, setText] = useState("");
@@ -11,12 +11,16 @@ export default function QuickAddSheet({ onClose }: { onClose: () => void }) {
   const [override, setOverride] = useState<string | null>(null);
   const [cards, setCards] = useState<Card[]>([]);
   const [cardId, setCardId] = useState<number | undefined>(undefined);
+  const [members, setMembers] = useState<{ id?: number; name: string }[]>([]);
+  const [payerType, setPayerType] = useState<PayerType>("me");
+  const [payerMemberId, setPayerMemberId] = useState<number | undefined>(undefined);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     getRules().then(setRules);
     listCards().then(setCards);
     getDefaultCard().then((c) => setCardId(c?.id));
+    getCurrentLedgerId().then((lid) => { if (lid != null) listMembers(lid).then(setMembers); });
     inputRef.current?.focus();
   }, []);
 
@@ -39,7 +43,8 @@ export default function QuickAddSheet({ onClose }: { onClose: () => void }) {
       rawText: text,
       date: new Date().toISOString().slice(0, 10),
       createdAt: Date.now(),
-      payerType: "me",
+      payerType,
+      payerMemberId: payerType === "member" ? payerMemberId : undefined,
       cardId,
       settlement: cards.find((c) => c.id === cardId)?.type === "credit" ? "pending" : undefined,
     });
@@ -76,6 +81,16 @@ export default function QuickAddSheet({ onClose }: { onClose: () => void }) {
             ))}
           </div>
         )}
+        <div className="flex gap-2 justify-center flex-wrap mb-4">
+          <button onClick={() => setPayerType("me")}
+            className={`text-xs rounded-full px-3 py-1.5 border ${payerType === "me" ? "bg-[color:var(--bg-accent)] border-[color:var(--accent)] text-[color:var(--accent)]" : "border-neutral-200 text-neutral-600"}`}>나</button>
+          <button onClick={() => setPayerType("shared")}
+            className={`text-xs rounded-full px-3 py-1.5 border ${payerType === "shared" ? "bg-[color:var(--bg-accent)] border-[color:var(--accent)] text-[color:var(--accent)]" : "border-neutral-200 text-neutral-600"}`}>공동</button>
+          {members.map((mm) => (
+            <button key={mm.id} onClick={() => { setPayerType("member"); setPayerMemberId(mm.id); }}
+              className={`text-xs rounded-full px-3 py-1.5 border ${payerType === "member" && payerMemberId === mm.id ? "bg-[color:var(--bg-accent)] border-[color:var(--accent)] text-[color:var(--accent)]" : "border-neutral-200 text-neutral-600"}`}>{mm.name}</button>
+          ))}
+        </div>
         <button onClick={save} disabled={!parsed.amount}
           className="w-full flex items-center justify-center gap-1.5 bg-[color:var(--accent)] disabled:opacity-40 text-white rounded-xl py-3 text-sm font-medium">
           <i className="ti ti-check text-lg" aria-hidden="true" /> 저장
