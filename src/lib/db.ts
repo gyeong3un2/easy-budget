@@ -50,3 +50,20 @@ export async function getSettings(): Promise<Settings> {
 export function setMonthlyIncome(monthlyIncome: number) {
   return db.settings.put({ id: 1, monthlyIncome });
 }
+
+export async function exportJSON(): Promise<string> {
+  const [transactions, rules, settings] = await Promise.all([
+    db.transactions.toArray(), db.rules.toArray(), db.settings.toArray(),
+  ]);
+  return JSON.stringify({ transactions, rules, settings }, null, 2);
+}
+
+export async function importJSON(json: string): Promise<void> {
+  const data = JSON.parse(json);
+  await db.transaction("rw", db.transactions, db.rules, db.settings, async () => {
+    await Promise.all([db.transactions.clear(), db.rules.clear(), db.settings.clear()]);
+    await db.transactions.bulkAdd(data.transactions ?? []);
+    await db.rules.bulkAdd(data.rules ?? []);
+    await db.settings.bulkAdd(data.settings ?? []);
+  });
+}
