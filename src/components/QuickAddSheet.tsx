@@ -1,17 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { parseExpense } from "../lib/parser";
 import { categorize } from "../lib/categorizer";
-import { addTransaction, getRules, addUserRule, getCurrentLedgerId } from "../lib/db";
+import { addTransaction, getRules, addUserRule, getCurrentLedgerId, listCards, getDefaultCard } from "../lib/db";
 import { DEFAULT_CATEGORIES } from "../lib/defaults";
-import { CategoryRule } from "../types";
+import { CategoryRule, Card } from "../types";
 
 export default function QuickAddSheet({ onClose }: { onClose: () => void }) {
   const [text, setText] = useState("");
   const [rules, setRules] = useState<CategoryRule[]>([]);
   const [override, setOverride] = useState<string | null>(null);
+  const [cards, setCards] = useState<Card[]>([]);
+  const [cardId, setCardId] = useState<number | undefined>(undefined);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => { getRules().then(setRules); inputRef.current?.focus(); }, []);
+  useEffect(() => {
+    getRules().then(setRules);
+    listCards().then(setCards);
+    getDefaultCard().then((c) => setCardId(c?.id));
+    inputRef.current?.focus();
+  }, []);
 
   const parsed = useMemo(() => parseExpense(text), [text]);
   const autoCategory = useMemo(
@@ -33,6 +40,8 @@ export default function QuickAddSheet({ onClose }: { onClose: () => void }) {
       date: new Date().toISOString().slice(0, 10),
       createdAt: Date.now(),
       payerType: "me",
+      cardId,
+      settlement: cards.find((c) => c.id === cardId)?.type === "credit" ? "pending" : undefined,
     });
     onClose();
   }
@@ -57,6 +66,16 @@ export default function QuickAddSheet({ onClose }: { onClose: () => void }) {
             </button>
           ))}
         </div>
+        {cards.length > 0 && (
+          <div className="flex gap-2 justify-center flex-wrap mb-4">
+            {cards.map((c) => (
+              <button key={c.id} onClick={() => setCardId(c.id)}
+                className={`text-xs rounded-full px-3 py-1.5 border flex items-center gap-1 ${cardId === c.id ? "bg-[color:var(--bg-accent)] border-[color:var(--accent)] text-[color:var(--accent)]" : "border-neutral-200 text-neutral-600"}`}>
+                <i className="ti ti-credit-card text-sm" aria-hidden="true" />{c.name}
+              </button>
+            ))}
+          </div>
+        )}
         <button onClick={save} disabled={!parsed.amount}
           className="w-full flex items-center justify-center gap-1.5 bg-[color:var(--accent)] disabled:opacity-40 text-white rounded-xl py-3 text-sm font-medium">
           <i className="ti ti-check text-lg" aria-hidden="true" /> 저장
