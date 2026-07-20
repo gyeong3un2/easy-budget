@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { monthlyTotal, topCategories, incomeRatio } from "../src/lib/aggregate";
+import { monthlyTotal, topCategories, incomeRatio, monthlyIncomeSum, dayTotals } from "../src/lib/aggregate";
 import { Transaction } from "../src/types";
 
 const tx = (date: string, amount: number, category: string): Transaction => ({
@@ -32,5 +32,35 @@ describe("aggregate", () => {
   });
   it("incomeRatio: 수입 0이면 0", () => {
     expect(incomeRatio(383000, 0)).toBe(0);
+  });
+
+  it("monthlyTotal은 수입(income)을 제외한다", () => {
+    const mixed: Transaction[] = [
+      ...data,
+      { ...tx("2026-07-25", 3000000, "수입"), kind: "income" },
+    ];
+    expect(monthlyTotal(mixed, 2026, 7)).toBe(383000);
+  });
+
+  it("monthlyIncomeSum: 그 달 수입 기록 합계", () => {
+    const mixed: Transaction[] = [
+      { ...tx("2026-07-25", 3000000, "수입"), kind: "income" },
+      { ...tx("2026-07-12", 200000, "수입"), kind: "income" },
+      { ...tx("2026-06-25", 999999, "수입"), kind: "income" },
+      tx("2026-07-05", 240000, "식비"),
+    ];
+    expect(monthlyIncomeSum(mixed, 2026, 7)).toBe(3200000);
+  });
+
+  it("dayTotals: 날짜별 지출·수입 합계", () => {
+    const mixed: Transaction[] = [
+      tx("2026-07-20", 5000, "카페/간식"),
+      tx("2026-07-20", 12000, "교통"),
+      { ...tx("2026-07-25", 3000000, "수입"), kind: "income" },
+    ];
+    const totals = dayTotals(mixed, 2026, 7);
+    expect(totals[20]).toEqual({ expense: 17000, income: 0 });
+    expect(totals[25]).toEqual({ expense: 0, income: 3000000 });
+    expect(totals[1]).toBeUndefined();
   });
 });

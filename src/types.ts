@@ -1,9 +1,11 @@
 export type Settlement = "pending" | "paid" | "prefunded";
 export type CardType = "credit" | "check";
+export type TxKind = "expense" | "income";
 
 export interface Transaction {
   id?: number;
   ledgerId: number;
+  kind?: TxKind;         // 없으면 expense (기존 데이터 호환)
   amount: number;
   description: string;
   category: string;
@@ -37,7 +39,8 @@ export interface Category {
 export interface Ledger {
   id?: number;
   name: string;
-  monthlyIncome: number;
+  monthlyIncome: number;      // 고정 수입 (0이면 없음)
+  fixedIncomeDay?: number;    // 고정 수입 지정일 (기본 25)
   createdAt: number;
 }
 
