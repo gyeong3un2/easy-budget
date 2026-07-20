@@ -35,3 +35,5 @@ export const DEFAULT_RULES: Omit<CategoryRule, "id">[] = [
   { keyword: "cgv", category: "문화/여가", source: "default" },
   { keyword: "넷플릭스", category: "문화/여가", source: "default" },
 ];
+
+export const DEFAULT_LEDGER_NAME = "기본 가계부";

@@ -1,27 +1,60 @@
+export type PayerType = "me" | "shared" | "member";
+export type Settlement = "pending" | "paid" | "prefunded";
+export type CardType = "credit" | "check";
+
 export interface Transaction {
   id?: number;
-  amount: number;        // 원 단위 정수
-  description: string;   // 가맹점/내용
-  category: string;      // 카테고리 이름
-  rawText: string;       // 원본 입력
-  date: string;          // ISO yyyy-mm-dd
-  createdAt: number;     // epoch ms
+  ledgerId: number;
+  amount: number;
+  description: string;
+  category: string;
+  rawText: string;
+  date: string;          // yyyy-mm-dd
+  createdAt: number;
+  cardId?: number;
+  payerType: PayerType;  // 기본 "me"
+  payerMemberId?: number;
+  settlement?: Settlement; // 신용카드일 때만 의미
 }
 
 export interface CategoryRule {
   id?: number;
-  keyword: string;       // 소문자 비교용
+  keyword: string;
   category: string;
   source: "default" | "user";
 }
 
 export interface Settings {
   id?: number;           // 항상 1
-  monthlyIncome: number; // 원
+  currentLedgerId?: number;
 }
 
 export interface Category {
   name: string;
-  icon: string;          // tabler icon 이름
-  color: string;         // tailwind 색 키
+  icon: string;
+  color: string;
+}
+
+export interface Ledger {
+  id?: number;
+  name: string;
+  monthlyIncome: number;
+  createdAt: number;
+}
+
+export interface Card {
+  id?: number;
+  name: string;
+  type: CardType;
+  color: string;         // tabler 색 키
+  isDefault: boolean;
+  paymentDay: number;      // 1-31 (신용)
+  cycleStartDay: number;   // 1-31 (신용)
+  paymentMonthOffset: number; // 창 종료월 + N 의 결제일 (신용, 보통 1)
+}
+
+export interface Member {
+  id?: number;
+  ledgerId: number;
+  name: string;
 }
