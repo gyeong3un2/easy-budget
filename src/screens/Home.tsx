@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTransactions, useCurrentLedger } from "../hooks/useLiveData";
-import { monthlyTotal, topCategories, incomeRatio } from "../lib/aggregate";
+import { monthlyTotal, topCategories, incomeRatio, monthlyIncomeSum } from "../lib/aggregate";
 import { DEFAULT_CATEGORIES } from "../lib/defaults";
 import LedgerSwitcher from "../components/LedgerSwitcher";
 
@@ -10,11 +10,11 @@ export default function Home() {
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const txs = useTransactions();
   const ledger = useCurrentLedger();
-  const income = ledger?.monthlyIncome ?? 0;
   const now = new Date();
   const y = now.getFullYear();
   const m = now.getMonth() + 1;
 
+  const income = (ledger?.monthlyIncome ?? 0) + monthlyIncomeSum(txs, y, m);
   const spent = monthlyTotal(txs, y, m);
   const prev = monthlyTotal(txs, m === 1 ? y - 1 : y, m === 1 ? 12 : m - 1);
   const pct = prev > 0 ? Math.round(((spent - prev) / prev) * 100) : 0;
@@ -31,6 +31,9 @@ export default function Home() {
           {ledger?.name ?? "가계부"} · {m}월 <i className="ti ti-chevron-down text-base text-neutral-400" aria-hidden="true" />
         </button>
         <div className="flex items-center gap-3">
+          <button aria-label="캘린더" onClick={() => nav("/calendar")}>
+            <i className="ti ti-calendar text-xl text-neutral-400" aria-hidden="true" />
+          </button>
           <button aria-label="카드" onClick={() => nav("/cards")}>
             <i className="ti ti-credit-card text-xl text-neutral-400" aria-hidden="true" />
           </button>

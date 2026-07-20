@@ -1,17 +1,14 @@
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, setLedgerIncome, addUserRule, exportJSON, importJSON, getCurrentLedgerId, addCard, updateCard, deleteCard, addMember, deleteMember } from "../lib/db";
+import { db, setLedgerIncome, setLedgerIncomeDay, addUserRule, exportJSON, importJSON, getCurrentLedgerId, addCard, updateCard, deleteCard, addMember, deleteMember } from "../lib/db";
 import { DEFAULT_CATEGORIES } from "../lib/defaults";
-import { useCards, useMembers } from "../hooks/useLiveData";
+import { useCards, useMembers, useCurrentLedger } from "../hooks/useLiveData";
 
 export default function Settings() {
   const nav = useNavigate();
   const rules = useLiveQuery(() => db.rules.toArray(), []) ?? [];
-  const income = useLiveQuery(async () => {
-    const lid = (await db.settings.get(1))?.currentLedgerId;
-    return lid != null ? (await db.ledgers.get(lid))?.monthlyIncome ?? 0 : 0;
-  }, []) ?? 0;
+  const ledger = useCurrentLedger();
   const cards = useCards();
   const members = useMembers();
   const [memberName, setMemberName] = useState("");
@@ -39,13 +36,23 @@ export default function Settings() {
       </div>
 
       <div className="bg-white border border-neutral-200 rounded-xl p-4 mb-3">
-        <p className="text-[11px] text-neutral-500 mb-1">월 수입</p>
-        <input type="number" defaultValue={income || ""} placeholder="0"
+        <p className="text-[11px] text-neutral-500 mb-1">고정 수입 (매월, 없으면 0)</p>
+        <input key={`inc-${ledger?.id}`} type="number" defaultValue={ledger?.monthlyIncome || ""} placeholder="0"
           onBlur={async (e) => {
             const lid = await getCurrentLedgerId();
             if (lid != null) await setLedgerIncome(lid, Number(e.target.value) || 0);
           }}
           className="text-xl font-medium outline-none w-full" />
+        <div className="flex items-center gap-1.5 mt-2 text-xs text-neutral-500">
+          매월
+          <input key={`day-${ledger?.id}`} type="number" min={1} max={31} defaultValue={ledger?.fixedIncomeDay ?? 25}
+            onBlur={async (e) => {
+              const lid = await getCurrentLedgerId();
+              if (lid != null) await setLedgerIncomeDay(lid, Number(e.target.value) || 1);
+            }}
+            className="w-12 border border-neutral-200 rounded px-1 py-0.5" />
+          일 입금
+        </div>
       </div>
 
       <div className="bg-white border border-neutral-200 rounded-xl overflow-hidden mb-3">

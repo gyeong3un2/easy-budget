@@ -123,6 +123,9 @@ export function renameLedger(id: number, name: string) {
 export function setLedgerIncome(id: number, monthlyIncome: number) {
   return db.ledgers.update(id, { monthlyIncome });
 }
+export function setLedgerIncomeDay(id: number, fixedIncomeDay: number) {
+  return db.ledgers.update(id, { fixedIncomeDay });
+}
 export async function deleteLedger(id: number) {
   await db.transaction("rw", [db.ledgers, db.transactions, db.members, db.cards, db.settings], async () => {
     await db.transactions.where("ledgerId").equals(id).delete();
