@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useTransactions, useCurrentLedger } from "../hooks/useLiveData";
+import { useTransactions, useCurrentLedger, useCategories } from "../hooks/useLiveData";
 import { dayTotals } from "../lib/aggregate";
 import { abbrevKRW } from "../lib/format";
-import { DEFAULT_CATEGORIES } from "../lib/defaults";
 import QuickAddSheet from "../components/QuickAddSheet";
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
@@ -30,7 +29,8 @@ export default function Calendar() {
 
   const firstWeekday = new Date(y, m - 1, 1).getDay();
   const daysInMonth = new Date(y, m, 0).getDate();
-  const iconOf = (name: string) => DEFAULT_CATEGORIES.find((c) => c.name === name)?.icon ?? "dots";
+  const categories = useCategories();
+  const iconOf = (name: string) => categories.find((c) => c.name === name)?.icon ?? "dots";
 
   const move = (delta: number) => {
     const d = new Date(y, m - 1 + delta, 1);

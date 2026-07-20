@@ -27,6 +27,9 @@ export function useCards() {
     return lid != null ? db.cards.where("ledgerId").equals(lid).toArray() : [];
   }, []) ?? [];
 }
+export function useCategories() {
+  return useLiveQuery(() => db.categories.orderBy("id").toArray(), []) ?? [];
+}
 export function useMembers() {
   return useLiveQuery(async () => {
     const lid = (await db.settings.get(1))?.currentLedgerId;

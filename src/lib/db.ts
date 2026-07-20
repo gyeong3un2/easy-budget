@@ -1,6 +1,6 @@
 import Dexie, { Table } from "dexie";
-import { Transaction, CategoryRule, Settings, Ledger, Card, Member } from "../types";
-import { DEFAULT_RULES, DEFAULT_LEDGER_NAME } from "./defaults";
+import { Transaction, CategoryRule, Settings, Ledger, Card, Member, Category } from "../types";
+import { DEFAULT_RULES, DEFAULT_LEDGER_NAME, DEFAULT_CATEGORIES } from "./defaults";
 
 export class BudgetDB extends Dexie {
   transactions!: Table<Transaction, number>;
@@ -9,6 +9,7 @@ export class BudgetDB extends Dexie {
   ledgers!: Table<Ledger, number>;
   cards!: Table<Card, number>;
   members!: Table<Member, number>;
+  categories!: Table<Category, number>;
 
   constructor() {
     super("simple-budget");
@@ -78,6 +79,20 @@ export class BudgetDB extends Dexie {
           if (c.ledgerId == null && lid != null) c.ledgerId = lid;
         });
       });
+    this.version(5)
+      .stores({
+        transactions: "++id, date, category, ledgerId, cardId",
+        rules: "++id, keyword, source",
+        settings: "id",
+        ledgers: "++id",
+        cards: "++id, isDefault, ledgerId",
+        members: "++id, ledgerId",
+        categories: "++id, name",
+      })
+      .upgrade(async (tx) => {
+        const count = await tx.table("categories").count();
+        if (count === 0) await tx.table("categories").bulkAdd(DEFAULT_CATEGORIES.map((c) => ({ ...c })));
+      });
   }
 }
 
@@ -85,6 +100,7 @@ export const db = new BudgetDB();
 
 export async function seedDefaults(): Promise<void> {
   if ((await db.rules.count()) === 0) await db.rules.bulkAdd(DEFAULT_RULES as CategoryRule[]);
+  if ((await db.categories.count()) === 0) await db.categories.bulkAdd(DEFAULT_CATEGORIES.map((c) => ({ ...c })));
   let s = await db.settings.get(1);
   if (!s) { await db.settings.put({ id: 1 }); s = await db.settings.get(1); }
   if ((await db.ledgers.count()) === 0) {
@@ -162,6 +178,34 @@ export function getRules() {
 export function addUserRule(keyword: string, category: string) {
   return db.rules.add({ keyword, category, source: "user" });
 }
+export function deleteRule(id: number) {
+  return db.rules.delete(id);
+}
+
+// --- categories (global) ---
+export function listCategories() {
+  return db.categories.orderBy("id").toArray();
+}
+export function addCategory(name: string, icon = "circle", color = "gray") {
+  return db.categories.add({ name, icon, color });
+}
+export function countTxByCategory(name: string) {
+  return db.transactions.where("category").equals(name).count();
+}
+export async function renameCategory(id: number, oldName: string, newName: string) {
+  await db.transaction("rw", [db.categories, db.transactions, db.rules], async () => {
+    await db.categories.update(id, { name: newName });
+    await db.transactions.where("category").equals(oldName).modify({ category: newName });
+    await db.rules.filter((r) => r.category === oldName).modify({ category: newName });
+  });
+}
+export async function deleteCategory(id: number, name: string) {
+  await db.transaction("rw", [db.categories, db.transactions, db.rules], async () => {
+    await db.transactions.where("category").equals(name).modify({ category: "기타" });
+    await db.rules.filter((r) => r.category === name).delete();
+    await db.categories.delete(id);
+  });
+}
 
 // --- cards (ledger-scoped) ---
 export function listCards(ledgerId: number) {
@@ -199,18 +243,18 @@ export function deleteMember(id: number) {
 
 // --- backup ---
 export async function exportJSON(): Promise<string> {
-  const [transactions, rules, settings, ledgers, cards, members] = await Promise.all([
+  const [transactions, rules, settings, ledgers, cards, members, categories] = await Promise.all([
     db.transactions.toArray(), db.rules.toArray(), db.settings.toArray(),
-    db.ledgers.toArray(), db.cards.toArray(), db.members.toArray(),
+    db.ledgers.toArray(), db.cards.toArray(), db.members.toArray(), db.categories.toArray(),
   ]);
-  return JSON.stringify({ transactions, rules, settings, ledgers, cards, members }, null, 2);
+  return JSON.stringify({ transactions, rules, settings, ledgers, cards, members, categories }, null, 2);
 }
 export async function importJSON(json: string): Promise<void> {
   const d = JSON.parse(json);
-  await db.transaction("rw", [db.transactions, db.rules, db.settings, db.ledgers, db.cards, db.members], async () => {
+  await db.transaction("rw", [db.transactions, db.rules, db.settings, db.ledgers, db.cards, db.members, db.categories], async () => {
     await Promise.all([
       db.transactions.clear(), db.rules.clear(), db.settings.clear(),
-      db.ledgers.clear(), db.cards.clear(), db.members.clear(),
+      db.ledgers.clear(), db.cards.clear(), db.members.clear(), db.categories.clear(),
     ]);
     await db.transactions.bulkAdd(d.transactions ?? []);
     await db.rules.bulkAdd(d.rules ?? []);
@@ -218,5 +262,6 @@ export async function importJSON(json: string): Promise<void> {
     await db.ledgers.bulkAdd(d.ledgers ?? []);
     await db.cards.bulkAdd(d.cards ?? []);
     await db.members.bulkAdd(d.members ?? []);
+    await db.categories.bulkAdd(d.categories ?? []);
   });
 }

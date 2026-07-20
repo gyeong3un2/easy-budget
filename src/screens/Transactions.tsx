@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { useTransactions, useMembers } from "../hooks/useLiveData";
+import { useTransactions, useMembers, useCategories } from "../hooks/useLiveData";
 import { deleteTransaction, updateTransaction, addUserRule } from "../lib/db";
-import { DEFAULT_CATEGORIES } from "../lib/defaults";
 
 export default function Transactions() {
   const txs = useTransactions();
   const members = useMembers();
+  const categories = useCategories();
   const [q, setQ] = useState("");
   const [editing, setEditing] = useState<number | null>(null);
   const [payerFilter, setPayerFilter] = useState<string>("all");
@@ -30,7 +30,7 @@ export default function Transactions() {
     (acc[t.date] ??= []).push(t);
     return acc;
   }, {});
-  const iconOf = (n: string) => DEFAULT_CATEGORIES.find((c) => c.name === n)?.icon ?? "dots";
+  const iconOf = (n: string) => categories.find((c) => c.name === n)?.icon ?? "dots";
 
   async function changeCategory(id: number, description: string, category: string) {
     await updateTransaction(id, { category });
@@ -68,7 +68,7 @@ export default function Transactions() {
                   <select autoFocus defaultValue={t.category} className="text-[11px] text-neutral-500 bg-transparent"
                     onChange={(e) => changeCategory(t.id!, t.description, e.target.value)}
                     onBlur={() => setEditing(null)}>
-                    {DEFAULT_CATEGORIES.map((c) => <option key={c.name}>{c.name}</option>)}
+                    {categories.map((c) => <option key={c.id}>{c.name}</option>)}
                   </select>
                 ) : (
                   <button className="text-[11px] text-neutral-500" onClick={() => setEditing(t.id!)}>{t.category} ▾</button>

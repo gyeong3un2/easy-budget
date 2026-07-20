@@ -1,6 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { useCards, useTransactions } from "../hooks/useLiveData";
-import { updateTransaction } from "../lib/db";
+import { updateTransaction, addCard, updateCard, deleteCard, getCurrentLedgerId } from "../lib/db";
 import { cardBill } from "../lib/billing";
 import { Settlement } from "../types";
 
@@ -13,14 +13,27 @@ export default function Cards() {
   const txs = useTransactions();
   const today = new Date();
 
+  async function add() {
+    const name = prompt("카드 이름");
+    const lid = await getCurrentLedgerId();
+    if (name && lid != null) {
+      addCard({ ledgerId: lid, name, type: "credit", color: "blue", isDefault: cards.length === 0, paymentDay: 1, cycleStartDay: 1, paymentMonthOffset: 1 });
+    }
+  }
+
   return (
     <div className="p-4">
-      <div className="flex items-center gap-2 mb-3">
-        <button aria-label="뒤로" onClick={() => nav(-1)}><i className="ti ti-arrow-left text-neutral-500" aria-hidden="true" /></button>
-        <span className="text-[15px] font-medium">카드</span>
+      <div className="flex items-center justify-between mb-3">
+        <div className="flex items-center gap-2">
+          <button aria-label="뒤로" onClick={() => nav(-1)}><i className="ti ti-arrow-left text-neutral-500" aria-hidden="true" /></button>
+          <span className="text-[15px] font-medium">카드</span>
+        </div>
+        <button className="text-xs text-[color:var(--accent)] flex items-center gap-1" onClick={add}>
+          <i className="ti ti-plus text-sm" aria-hidden="true" /> 카드 추가
+        </button>
       </div>
 
-      {cards.length === 0 && <p className="text-sm text-neutral-400 mt-4">설정에서 카드를 추가해보세요.</p>}
+      {cards.length === 0 && <p className="text-sm text-neutral-400 mt-4">위 "카드 추가"로 카드를 등록해보세요.</p>}
 
       {cards.map((c) => {
         const bill = cardBill(c, txs, today);
@@ -31,15 +44,33 @@ export default function Cards() {
                 <i className="ti ti-credit-card text-[color:var(--accent)]" aria-hidden="true" />
               </div>
               <span className="text-sm font-medium">{c.name}</span>
-              <span className="text-[11px] text-neutral-400">{c.type === "credit" ? "신용" : "체크"}</span>
-              {c.isDefault && <span className="text-[10px] text-[color:var(--accent)] bg-[color:var(--bg-accent)] rounded-full px-2 py-0.5 ml-auto">기본</span>}
+              {c.isDefault && <span className="text-[10px] text-[color:var(--accent)] bg-[color:var(--bg-accent)] rounded-full px-2 py-0.5">기본</span>}
+              <button aria-label="삭제" className="ml-auto" onClick={() => { if (confirm(`'${c.name}' 카드를 삭제할까요?`)) deleteCard(c.id!); }}>
+                <i className="ti ti-trash text-neutral-300" aria-hidden="true" />
+              </button>
             </div>
+
             <div className="flex justify-between text-xs mb-1.5"><span className="text-neutral-500">이번 달 사용액</span><span className="font-medium">{bill.monthlyUsage.toLocaleString()}</span></div>
             {c.type === "credit" && (
               <>
                 <div className="flex justify-between text-xs mb-1.5"><span className="text-neutral-500">다음 결제예정</span><span className="font-medium">{bill.nextPaymentDate ?? "-"} · {bill.billAmount.toLocaleString()}</span></div>
-                <div className="flex justify-between text-xs"><span className="text-neutral-500">통장에 더 넣을 돈</span><span className="font-medium text-[color:var(--accent)]">{bill.needToDeposit.toLocaleString()}</span></div>
+                <div className="flex justify-between text-xs mb-3"><span className="text-neutral-500">통장에 더 넣을 돈</span><span className="font-medium text-[color:var(--accent)]">{bill.needToDeposit.toLocaleString()}</span></div>
               </>
+            )}
+
+            <div className="flex items-center gap-3 pt-2 border-t border-neutral-100 text-xs text-neutral-500">
+              <select value={c.type} onChange={(e) => updateCard(c.id!, { type: e.target.value as "credit" | "check" })} className="text-xs">
+                <option value="credit">신용</option>
+                <option value="check">체크</option>
+              </select>
+              <label className="flex items-center gap-1"><input type="checkbox" checked={c.isDefault} onChange={() => updateCard(c.id!, { isDefault: true })} />기본</label>
+            </div>
+            {c.type === "credit" && (
+              <div className="flex items-center gap-2 mt-2 text-xs text-neutral-500">
+                결제일<input type="number" min={1} max={31} defaultValue={c.paymentDay} className="w-12 border border-neutral-200 rounded px-1" onBlur={(e) => updateCard(c.id!, { paymentDay: Number(e.target.value) })} />
+                시작일<input type="number" min={1} max={31} defaultValue={c.cycleStartDay} className="w-12 border border-neutral-200 rounded px-1" onBlur={(e) => updateCard(c.id!, { cycleStartDay: Number(e.target.value) })} />
+                +월<input type="number" min={0} max={2} defaultValue={c.paymentMonthOffset} className="w-10 border border-neutral-200 rounded px-1" onBlur={(e) => updateCard(c.id!, { paymentMonthOffset: Number(e.target.value) })} />
+              </div>
             )}
           </div>
         );

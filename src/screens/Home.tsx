@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useTransactions, useCurrentLedger } from "../hooks/useLiveData";
+import { useTransactions, useCurrentLedger, useCategories } from "../hooks/useLiveData";
 import { monthlyTotal, topCategories, incomeRatio, monthlyIncomeSum } from "../lib/aggregate";
-import { DEFAULT_CATEGORIES } from "../lib/defaults";
 import LedgerSwitcher from "../components/LedgerSwitcher";
 
 export default function Home() {
@@ -20,7 +19,8 @@ export default function Home() {
   const pct = prev > 0 ? Math.round(((spent - prev) / prev) * 100) : 0;
   const ratio = incomeRatio(spent, income);
   const top = topCategories(txs, y, m, 3);
-  const iconOf = (name: string) => DEFAULT_CATEGORIES.find((c) => c.name === name)?.icon ?? "dots";
+  const categories = useCategories();
+  const iconOf = (name: string) => categories.find((c) => c.name === name)?.icon ?? "dots";
 
   return (
     <div className="p-4">
@@ -30,17 +30,9 @@ export default function Home() {
         <button className="flex items-center gap-1 text-[15px] font-medium" onClick={() => setSwitcherOpen(true)}>
           {ledger?.name ?? "가계부"} · {m}월 <i className="ti ti-chevron-down text-base text-neutral-400" aria-hidden="true" />
         </button>
-        <div className="flex items-center gap-3">
-          <button aria-label="캘린더" onClick={() => nav("/calendar")}>
-            <i className="ti ti-calendar text-xl text-neutral-400" aria-hidden="true" />
-          </button>
-          <button aria-label="카드" onClick={() => nav("/cards")}>
-            <i className="ti ti-credit-card text-xl text-neutral-400" aria-hidden="true" />
-          </button>
-          <button aria-label="설정" onClick={() => nav("/settings")}>
-            <i className="ti ti-settings text-xl text-neutral-400" aria-hidden="true" />
-          </button>
-        </div>
+        <button aria-label="카드" onClick={() => nav("/cards")}>
+          <i className="ti ti-credit-card text-xl text-neutral-400" aria-hidden="true" />
+        </button>
       </div>
 
       <div className="bg-white border border-neutral-200 rounded-xl p-5 text-center">

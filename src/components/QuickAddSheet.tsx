@@ -2,12 +2,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { parseExpense } from "../lib/parser";
 import { categorize } from "../lib/categorizer";
 import { addTransaction, getRules, addUserRule, getCurrentLedgerId, listCards, getDefaultCard, listMembers } from "../lib/db";
-import { DEFAULT_CATEGORIES } from "../lib/defaults";
+import { useCategories } from "../hooks/useLiveData";
 import { CategoryRule, Card, TxKind } from "../types";
 
 const today = () => new Date().toISOString().slice(0, 10);
 
 export default function QuickAddSheet({ onClose, initialDate }: { onClose: () => void; initialDate?: string }) {
+  const categories = useCategories();
   const [kind, setKind] = useState<TxKind>("expense");
   const [text, setText] = useState("");
   const [date, setDate] = useState(initialDate ?? today());
@@ -88,8 +89,8 @@ export default function QuickAddSheet({ onClose, initialDate }: { onClose: () =>
         {!isIncome && (
           <>
             <div className="flex gap-2 justify-center flex-wrap mb-4">
-              {DEFAULT_CATEGORIES.map((c) => (
-                <button key={c.name} onClick={() => setOverride(c.name)}
+              {categories.map((c) => (
+                <button key={c.id} onClick={() => setOverride(c.name)}
                   className={`text-xs rounded-full px-3 py-1.5 border ${category === c.name ? "bg-[color:var(--bg-accent)] border-[color:var(--accent)] text-[color:var(--accent)]" : "border-neutral-200 text-neutral-600"}`}>
                   {c.name}
                 </button>
