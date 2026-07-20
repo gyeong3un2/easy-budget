@@ -3,11 +3,11 @@ import { cardBill } from "../src/lib/billing";
 import { Card, Transaction } from "../src/types";
 
 const credit: Card = {
-  id: 1, name: "신한", type: "credit", color: "blue", isDefault: true,
+  id: 1, ledgerId: 1, name: "신한", type: "credit", color: "blue", isDefault: true,
   paymentDay: 1, cycleStartDay: 15, paymentMonthOffset: 1,
 };
 const check: Card = {
-  id: 2, name: "체크", type: "check", color: "green", isDefault: false,
+  id: 2, ledgerId: 1, name: "체크", type: "check", color: "green", isDefault: false,
   paymentDay: 1, cycleStartDay: 1, paymentMonthOffset: 1,
 };
 

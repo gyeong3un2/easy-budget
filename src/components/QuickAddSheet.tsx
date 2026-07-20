@@ -18,9 +18,12 @@ export default function QuickAddSheet({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     getRules().then(setRules);
-    listCards().then(setCards);
-    getDefaultCard().then((c) => setCardId(c?.id));
-    getCurrentLedgerId().then((lid) => { if (lid != null) listMembers(lid).then(setMembers); });
+    getCurrentLedgerId().then((lid) => {
+      if (lid == null) return;
+      listCards(lid).then(setCards);
+      getDefaultCard(lid).then((c) => setCardId(c?.id));
+      listMembers(lid).then(setMembers);
+    });
     inputRef.current?.focus();
   }, []);
 

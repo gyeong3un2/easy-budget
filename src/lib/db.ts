@@ -62,6 +62,22 @@ export class BudgetDB extends Dexie {
           delete t.payerMemberId;
         });
       });
+    this.version(4)
+      .stores({
+        transactions: "++id, date, category, ledgerId, cardId",
+        rules: "++id, keyword, source",
+        settings: "id",
+        ledgers: "++id",
+        cards: "++id, isDefault, ledgerId",
+        members: "++id, ledgerId",
+      })
+      .upgrade(async (tx) => {
+        const ledgers = await tx.table("ledgers").toArray();
+        const lid = ledgers.sort((a: any, b: any) => a.id - b.id)[0]?.id;
+        await tx.table("cards").toCollection().modify((c: any) => {
+          if (c.ledgerId == null && lid != null) c.ledgerId = lid;
+        });
+      });
   }
 }
 
@@ -108,9 +124,10 @@ export function setLedgerIncome(id: number, monthlyIncome: number) {
   return db.ledgers.update(id, { monthlyIncome });
 }
 export async function deleteLedger(id: number) {
-  await db.transaction("rw", db.ledgers, db.transactions, db.members, db.settings, async () => {
+  await db.transaction("rw", [db.ledgers, db.transactions, db.members, db.cards, db.settings], async () => {
     await db.transactions.where("ledgerId").equals(id).delete();
     await db.members.where("ledgerId").equals(id).delete();
+    await db.cards.where("ledgerId").equals(id).delete();
     await db.ledgers.delete(id);
     const s = await db.settings.get(1);
     if (s?.currentLedgerId === id) {
@@ -143,19 +160,23 @@ export function addUserRule(keyword: string, category: string) {
   return db.rules.add({ keyword, category, source: "user" });
 }
 
-// --- cards (global) ---
-export function listCards() {
-  return db.cards.toArray();
+// --- cards (ledger-scoped) ---
+export function listCards(ledgerId: number) {
+  return db.cards.where("ledgerId").equals(ledgerId).toArray();
 }
-export async function getDefaultCard(): Promise<Card | undefined> {
-  return (await db.cards.filter((c) => c.isDefault).first()) ?? (await db.cards.toCollection().first());
+export async function getDefaultCard(ledgerId: number): Promise<Card | undefined> {
+  const cards = await db.cards.where("ledgerId").equals(ledgerId).toArray();
+  return cards.find((c) => c.isDefault) ?? cards[0];
 }
 export async function addCard(card: Omit<Card, "id">) {
-  if (card.isDefault) await db.cards.toCollection().modify({ isDefault: false });
+  if (card.isDefault) await db.cards.where("ledgerId").equals(card.ledgerId).modify({ isDefault: false });
   return db.cards.add(card as Card);
 }
 export async function updateCard(id: number, patch: Partial<Card>) {
-  if (patch.isDefault) await db.cards.toCollection().modify({ isDefault: false });
+  if (patch.isDefault) {
+    const card = await db.cards.get(id);
+    if (card) await db.cards.where("ledgerId").equals(card.ledgerId).modify({ isDefault: false });
+  }
   return db.cards.update(id, patch);
 }
 export function deleteCard(id: number) {

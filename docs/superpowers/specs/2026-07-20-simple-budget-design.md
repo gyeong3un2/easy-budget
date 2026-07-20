@@ -102,8 +102,8 @@ MVP 출시 이후 확장. 지금 로컬 구조를 유지한 채 순서대로 A �
 ## v2-A. 가계부 여러 개
 
 - 사용자는 여러 가계부를 만들 수 있다(예: 생활비, 사업). 홈 상단에서 현재 가계부 이름을 탭해 전환·추가·이름수정·삭제.
-- **가계부별로 분리:** 지출 내역, 월 수입, 구성원.
-- **가계부 간 공유(전역):** 카드, 카테고리 사전, 카테고리 목록. (분류 학습은 "나"에 대한 것이라 공유가 이득)
+- **가계부별로 분리:** 지출 내역, 월 수입, 구성원, **카드**. (가계부마다 등록 카드가 다를 수 있음 — 사업 법인카드 vs 생활비 개인카드)
+- **가계부 간 공유(전역):** 카테고리 사전, 카테고리 목록. (분류 학습은 "나"에 대한 것이라 공유가 이득)
 - 현재 선택된 가계부는 `currentLedgerId`로 저장.
 
 ## v2-B. 카드 타입 + 신용카드 정산 추적
@@ -133,7 +133,7 @@ MVP 출시 이후 확장. 지금 로컬 구조를 유지한 채 순서대로 A �
 ## v2 데이터 모델 변경 (Dexie v1 → v2 마이그레이션)
 
 - **신규 Ledger:** `{ id, name, monthlyIncome, createdAt }`.
-- **신규 Card:** `{ id, name, type: "credit"|"check", color, isDefault, paymentDay, cycleStartDay, paymentMonthOffset }`. (전역)
+- **신규 Card:** `{ id, ledgerId, name, type: "credit"|"check", color, isDefault, paymentDay, cycleStartDay, paymentMonthOffset }`. (가계부별)
 - **신규 Member:** `{ id, ledgerId, name }`.
 - **Transaction 추가 필드:** `ledgerId`, `cardId?`, `includesMe: boolean`, `participantMemberIds: number[]`, `settlement?: "pending"|"paid"|"prefunded"`. (구 `payerType`/`payerMemberId`는 v3 마이그레이션에서 변환·폐기)
 - **Settings 변경:** `monthlyIncome` 제거(→ Ledger로 이동), `currentLedgerId` 추가.

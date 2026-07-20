@@ -22,7 +22,10 @@ export function useLedgers() {
   return useLiveQuery(() => db.ledgers.orderBy("id").toArray(), []) ?? [];
 }
 export function useCards() {
-  return useLiveQuery(() => db.cards.toArray(), []) ?? [];
+  return useLiveQuery(async () => {
+    const lid = (await db.settings.get(1))?.currentLedgerId;
+    return lid != null ? db.cards.where("ledgerId").equals(lid).toArray() : [];
+  }, []) ?? [];
 }
 export function useMembers() {
   return useLiveQuery(async () => {

@@ -43,6 +43,7 @@ export interface Ledger {
 
 export interface Card {
   id?: number;
+  ledgerId: number;
   name: string;
   type: CardType;
   color: string;         // tabler 색 키

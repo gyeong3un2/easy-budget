@@ -91,9 +91,10 @@ export default function Settings() {
           </div>
         ))}
         <button className="px-3 py-2 text-xs text-[color:var(--accent)] flex items-center gap-1"
-          onClick={() => {
+          onClick={async () => {
             const name = prompt("카드 이름");
-            if (name) addCard({ name, type: "credit", color: "blue", isDefault: cards.length === 0, paymentDay: 1, cycleStartDay: 1, paymentMonthOffset: 1 });
+            const lid = await getCurrentLedgerId();
+            if (name && lid != null) addCard({ ledgerId: lid, name, type: "credit", color: "blue", isDefault: cards.length === 0, paymentDay: 1, cycleStartDay: 1, paymentMonthOffset: 1 });
           }}>
           <i className="ti ti-plus text-sm" aria-hidden="true" /> 카드 추가
         </button>
