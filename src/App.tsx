@@ -1,3 +1,24 @@
+import { useEffect, useState } from "react";
+import { Routes, Route } from "react-router-dom";
+import { seedDefaults } from "./lib/db";
+import BottomNav from "./components/BottomNav";
+import QuickAddSheet from "./components/QuickAddSheet";
+import Home from "./screens/Home";
+import Transactions from "./screens/Transactions";
+import Settings from "./screens/Settings";
+
 export default function App() {
-  return <div className="p-4">Simple Budget</div>;
+  const [sheetOpen, setSheetOpen] = useState(false);
+  useEffect(() => { seedDefaults(); }, []);
+  return (
+    <div className="max-w-md mx-auto min-h-screen pb-20">
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/history" element={<Transactions />} />
+        <Route path="/settings" element={<Settings />} />
+      </Routes>
+      <BottomNav onAdd={() => setSheetOpen(true)} />
+      {sheetOpen && <QuickAddSheet onClose={() => setSheetOpen(false)} />}
+    </div>
+  );
 }
