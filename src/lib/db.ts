@@ -1,11 +1,14 @@
 import Dexie, { Table } from "dexie";
-import { Transaction, CategoryRule, Settings } from "../types";
-import { DEFAULT_RULES } from "./defaults";
+import { Transaction, CategoryRule, Settings, Ledger, Card, Member } from "../types";
+import { DEFAULT_RULES, DEFAULT_LEDGER_NAME } from "./defaults";
 
 export class BudgetDB extends Dexie {
   transactions!: Table<Transaction, number>;
   rules!: Table<CategoryRule, number>;
   settings!: Table<Settings, number>;
+  ledgers!: Table<Ledger, number>;
+  cards!: Table<Card, number>;
+  members!: Table<Member, number>;
 
   constructor() {
     super("simple-budget");
@@ -14,23 +17,92 @@ export class BudgetDB extends Dexie {
       rules: "++id, keyword, source",
       settings: "id",
     });
+    this.version(2)
+      .stores({
+        transactions: "++id, date, category, ledgerId, cardId",
+        rules: "++id, keyword, source",
+        settings: "id",
+        ledgers: "++id",
+        cards: "++id, isDefault",
+        members: "++id, ledgerId",
+      })
+      .upgrade(async (tx) => {
+        const s: any = await tx.table("settings").get(1);
+        const income = s?.monthlyIncome ?? 0;
+        const ledgerId = await tx.table("ledgers").add({
+          name: DEFAULT_LEDGER_NAME, monthlyIncome: income, createdAt: Date.now(),
+        });
+        await tx.table("transactions").toCollection().modify((t: any) => {
+          t.ledgerId = ledgerId;
+          if (t.payerType == null) t.payerType = "me";
+        });
+        await tx.table("settings").update(1, { currentLedgerId: ledgerId });
+      });
   }
 }
 
 export const db = new BudgetDB();
 
 export async function seedDefaults(): Promise<void> {
-  const ruleCount = await db.rules.count();
-  if (ruleCount === 0) await db.rules.bulkAdd(DEFAULT_RULES as CategoryRule[]);
-  const s = await db.settings.get(1);
-  if (!s) await db.settings.put({ id: 1, monthlyIncome: 0 });
+  if ((await db.rules.count()) === 0) await db.rules.bulkAdd(DEFAULT_RULES as CategoryRule[]);
+  let s = await db.settings.get(1);
+  if (!s) { await db.settings.put({ id: 1 }); s = await db.settings.get(1); }
+  if ((await db.ledgers.count()) === 0) {
+    const lid = await db.ledgers.add({ name: DEFAULT_LEDGER_NAME, monthlyIncome: 0, createdAt: Date.now() });
+    await db.settings.update(1, { currentLedgerId: lid });
+  } else if (s!.currentLedgerId == null) {
+    const first = await db.ledgers.orderBy("id").first();
+    if (first) await db.settings.update(1, { currentLedgerId: first.id });
+  }
 }
 
+// --- settings / current ledger ---
+export async function getSettings(): Promise<Settings> {
+  return (await db.settings.get(1)) ?? { id: 1 };
+}
+export async function getCurrentLedgerId(): Promise<number | undefined> {
+  return (await db.settings.get(1))?.currentLedgerId;
+}
+export async function setCurrentLedger(ledgerId: number) {
+  return db.settings.update(1, { currentLedgerId: ledgerId });
+}
+
+// --- ledgers ---
+export function listLedgers() {
+  return db.ledgers.orderBy("id").toArray();
+}
+export function getLedger(id: number) {
+  return db.ledgers.get(id);
+}
+export function createLedger(name: string) {
+  return db.ledgers.add({ name, monthlyIncome: 0, createdAt: Date.now() });
+}
+export function renameLedger(id: number, name: string) {
+  return db.ledgers.update(id, { name });
+}
+export function setLedgerIncome(id: number, monthlyIncome: number) {
+  return db.ledgers.update(id, { monthlyIncome });
+}
+export async function deleteLedger(id: number) {
+  await db.transaction("rw", db.ledgers, db.transactions, db.members, db.settings, async () => {
+    await db.transactions.where("ledgerId").equals(id).delete();
+    await db.members.where("ledgerId").equals(id).delete();
+    await db.ledgers.delete(id);
+    const s = await db.settings.get(1);
+    if (s?.currentLedgerId === id) {
+      const first = await db.ledgers.orderBy("id").first();
+      await db.settings.update(1, { currentLedgerId: first?.id });
+    }
+  });
+}
+
+// --- transactions (ledger-scoped) ---
 export function addTransaction(t: Transaction) {
   return db.transactions.add(t);
 }
-export function listTransactions() {
-  return db.transactions.orderBy("date").reverse().toArray();
+export async function listTransactions(ledgerId: number) {
+  const arr = await db.transactions.where("ledgerId").equals(ledgerId).sortBy("date");
+  return arr.reverse();
 }
 export function updateTransaction(id: number, patch: Partial<Transaction>) {
   return db.transactions.update(id, patch);
@@ -38,32 +110,65 @@ export function updateTransaction(id: number, patch: Partial<Transaction>) {
 export function deleteTransaction(id: number) {
   return db.transactions.delete(id);
 }
+
+// --- rules (global) ---
 export function getRules() {
   return db.rules.toArray();
 }
 export function addUserRule(keyword: string, category: string) {
   return db.rules.add({ keyword, category, source: "user" });
 }
-export async function getSettings(): Promise<Settings> {
-  return (await db.settings.get(1)) ?? { id: 1, monthlyIncome: 0 };
+
+// --- cards (global) ---
+export function listCards() {
+  return db.cards.toArray();
 }
-export function setMonthlyIncome(monthlyIncome: number) {
-  return db.settings.put({ id: 1, monthlyIncome });
+export async function getDefaultCard(): Promise<Card | undefined> {
+  return (await db.cards.filter((c) => c.isDefault).first()) ?? (await db.cards.toCollection().first());
+}
+export async function addCard(card: Omit<Card, "id">) {
+  if (card.isDefault) await db.cards.toCollection().modify({ isDefault: false });
+  return db.cards.add(card as Card);
+}
+export async function updateCard(id: number, patch: Partial<Card>) {
+  if (patch.isDefault) await db.cards.toCollection().modify({ isDefault: false });
+  return db.cards.update(id, patch);
+}
+export function deleteCard(id: number) {
+  return db.cards.delete(id);
 }
 
+// --- members (ledger-scoped) ---
+export function listMembers(ledgerId: number) {
+  return db.members.where("ledgerId").equals(ledgerId).toArray();
+}
+export function addMember(ledgerId: number, name: string) {
+  return db.members.add({ ledgerId, name });
+}
+export function deleteMember(id: number) {
+  return db.members.delete(id);
+}
+
+// --- backup ---
 export async function exportJSON(): Promise<string> {
-  const [transactions, rules, settings] = await Promise.all([
+  const [transactions, rules, settings, ledgers, cards, members] = await Promise.all([
     db.transactions.toArray(), db.rules.toArray(), db.settings.toArray(),
+    db.ledgers.toArray(), db.cards.toArray(), db.members.toArray(),
   ]);
-  return JSON.stringify({ transactions, rules, settings }, null, 2);
+  return JSON.stringify({ transactions, rules, settings, ledgers, cards, members }, null, 2);
 }
-
 export async function importJSON(json: string): Promise<void> {
-  const data = JSON.parse(json);
-  await db.transaction("rw", db.transactions, db.rules, db.settings, async () => {
-    await Promise.all([db.transactions.clear(), db.rules.clear(), db.settings.clear()]);
-    await db.transactions.bulkAdd(data.transactions ?? []);
-    await db.rules.bulkAdd(data.rules ?? []);
-    await db.settings.bulkAdd(data.settings ?? []);
+  const d = JSON.parse(json);
+  await db.transaction("rw", db.transactions, db.rules, db.settings, db.ledgers, db.cards, db.members, async () => {
+    await Promise.all([
+      db.transactions.clear(), db.rules.clear(), db.settings.clear(),
+      db.ledgers.clear(), db.cards.clear(), db.members.clear(),
+    ]);
+    await db.transactions.bulkAdd(d.transactions ?? []);
+    await db.rules.bulkAdd(d.rules ?? []);
+    await db.settings.bulkAdd(d.settings ?? []);
+    await db.ledgers.bulkAdd(d.ledgers ?? []);
+    await db.cards.bulkAdd(d.cards ?? []);
+    await db.members.bulkAdd(d.members ?? []);
   });
 }
