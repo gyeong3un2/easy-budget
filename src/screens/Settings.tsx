@@ -1,8 +1,9 @@
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, setLedgerIncome, addUserRule, exportJSON, importJSON, getCurrentLedgerId } from "../lib/db";
+import { db, setLedgerIncome, addUserRule, exportJSON, importJSON, getCurrentLedgerId, addCard, updateCard, deleteCard } from "../lib/db";
 import { DEFAULT_CATEGORIES } from "../lib/defaults";
+import { useCards } from "../hooks/useLiveData";
 
 export default function Settings() {
   const nav = useNavigate();
@@ -11,6 +12,7 @@ export default function Settings() {
     const lid = (await db.settings.get(1))?.currentLedgerId;
     return lid != null ? (await db.ledgers.get(lid))?.monthlyIncome ?? 0 : 0;
   }, []) ?? 0;
+  const cards = useCards();
   const [kw, setKw] = useState("");
   const [cat, setCat] = useState(DEFAULT_CATEGORIES[0].name);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -60,6 +62,39 @@ export default function Settings() {
           <button className="text-xs text-[color:var(--accent)]"
             onClick={async () => { if (kw) { await addUserRule(kw, cat); setKw(""); } }}>추가</button>
         </div>
+      </div>
+
+      <div className="bg-white border border-neutral-200 rounded-xl overflow-hidden mb-3">
+        <p className="px-3 py-2.5 text-[11px] text-neutral-500 border-b border-neutral-200">카드</p>
+        {cards.map((c) => (
+          <div key={c.id} className="px-3 py-2 border-b border-neutral-100 last:border-0 text-xs">
+            <div className="flex items-center gap-2">
+              <span className="font-medium">{c.name}</span>
+              <select value={c.type} onChange={(e) => updateCard(c.id!, { type: e.target.value as "credit" | "check" })} className="text-xs">
+                <option value="credit">신용</option>
+                <option value="check">체크</option>
+              </select>
+              <label className="flex items-center gap-1 text-neutral-500">
+                <input type="checkbox" checked={c.isDefault} onChange={() => updateCard(c.id!, { isDefault: true })} />기본
+              </label>
+              <button aria-label="삭제" className="ml-auto" onClick={() => deleteCard(c.id!)}><i className="ti ti-trash text-neutral-300" aria-hidden="true" /></button>
+            </div>
+            {c.type === "credit" && (
+              <div className="flex items-center gap-2 mt-1 text-neutral-500">
+                결제일<input type="number" defaultValue={c.paymentDay} className="w-12 border border-neutral-200 rounded px-1" onBlur={(e) => updateCard(c.id!, { paymentDay: Number(e.target.value) })} />
+                시작일<input type="number" defaultValue={c.cycleStartDay} className="w-12 border border-neutral-200 rounded px-1" onBlur={(e) => updateCard(c.id!, { cycleStartDay: Number(e.target.value) })} />
+                +월<input type="number" defaultValue={c.paymentMonthOffset} className="w-10 border border-neutral-200 rounded px-1" onBlur={(e) => updateCard(c.id!, { paymentMonthOffset: Number(e.target.value) })} />
+              </div>
+            )}
+          </div>
+        ))}
+        <button className="px-3 py-2 text-xs text-[color:var(--accent)] flex items-center gap-1"
+          onClick={() => {
+            const name = prompt("카드 이름");
+            if (name) addCard({ name, type: "credit", color: "blue", isDefault: cards.length === 0, paymentDay: 1, cycleStartDay: 1, paymentMonthOffset: 1 });
+          }}>
+          <i className="ti ti-plus text-sm" aria-hidden="true" /> 카드 추가
+        </button>
       </div>
 
       <button onClick={download} className="w-full flex items-center gap-2 bg-white border border-neutral-200 rounded-xl px-3 py-3 text-sm mb-2">
