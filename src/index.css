@@ -1,0 +1,11 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --accent: #378add;
+  --bg-accent: #e6f1fb;
+}
+body {
+  @apply bg-neutral-50 text-neutral-900 antialiased;
+}
