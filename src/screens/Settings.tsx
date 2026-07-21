@@ -4,6 +4,7 @@ import {
   getCurrentLedgerId,
   addIncomeSource, updateIncomeSource, deleteIncomeSource,
   updateMyName, updateMyNickname, approveJoin, rejectJoin,
+  deleteLedger, leaveLedger, removeMember, transferOwnership,
 } from "../lib/api";
 import { useMembers, useMyMembership, useIncomeSources, useMyProfile, useCurrentLedgerId, usePendingRequests } from "../hooks/useLiveData";
 import { useAuth } from "../lib/auth";
@@ -105,6 +106,18 @@ export default function Settings() {
               )}
               {m.role === "owner" && <span className="text-[10px] text-[color:var(--accent)] bg-[color:var(--bg-accent)] rounded-full px-2 py-0.5">소유자</span>}
               {m.id === mine?.id && <span className="text-[10px] text-neutral-400">나</span>}
+              {mine?.role === "owner" && m.id !== mine.id && cur && (
+                <>
+                  <button aria-label="소유권 이양"
+                    onClick={() => { if (confirm(`${m.nickname}에게 소유권을 넘길까요?`)) transferOwnership(cur, m.userId); }}>
+                    <i className="ti ti-crown text-neutral-400 text-base" aria-hidden="true" />
+                  </button>
+                  <button aria-label="내보내기"
+                    onClick={() => { if (confirm(`${m.nickname}을(를) 내보낼까요?`)) removeMember(m.id!); }}>
+                    <i className="ti ti-user-minus text-neutral-300 text-base" aria-hidden="true" />
+                  </button>
+                </>
+              )}
             </div>
           ))}
           {pending.length > 0 && (
@@ -120,6 +133,25 @@ export default function Settings() {
                   </div>
                 </div>
               ))}
+            </div>
+          )}
+          {mine && cur && (
+            <div className="border-t border-neutral-100 px-3 py-2.5">
+              {mine.role === "owner" ? (
+                members.length === 1 ? (
+                  <button className="text-xs text-red-500"
+                    onClick={async () => { if (confirm("이 가계부와 그 내역을 모두 삭제할까요?")) { await deleteLedger(cur); window.location.reload(); } }}>
+                    가계부 삭제
+                  </button>
+                ) : (
+                  <p className="text-xs text-neutral-400">나가려면 먼저 다른 멤버에게 소유권을 넘기세요.</p>
+                )
+              ) : (
+                <button className="text-xs text-red-500"
+                  onClick={async () => { if (confirm("이 가계부에서 나갈까요?")) { await leaveLedger(mine.id!); window.location.reload(); } }}>
+                  가계부 나가기
+                </button>
+              )}
             </div>
           )}
         </div>
