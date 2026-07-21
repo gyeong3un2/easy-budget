@@ -37,6 +37,7 @@ export interface Category {
 export interface Ledger {
   id?: string;
   name: string;
+  icon?: string;      // 이모지, null이면 UI에서 기본값(📒) 폴백
   ownerId?: string;
   createdAt?: string;
 }
