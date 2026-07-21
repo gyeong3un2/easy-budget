@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
-import { getCurrentLedgerId, getLedger, ensureLedger, getMyProfile } from "../lib/api";
+import { getCurrentLedgerId, setCurrentLedger, getLedger, ensureLedger, getMyProfile } from "../lib/api";
 import { Ledger, Transaction, Card, Category, LedgerMember, JoinRequest, IncomeSource } from "../types";
 
 // 현재 가계부 id (localStorage). 로그인 후 최초 진입 시 ensureLedger로 보장.
@@ -116,6 +116,28 @@ export function usePendingRequests(): JoinRequest[] {
     return () => { a = false; supabase.removeChannel(ch); window.removeEventListener("datachange", f); };
   }, [id]);
   return rows;
+}
+// 내 참여 요청이 수락되면 그 가계부로 목록 갱신 + 전환 (요청자 쪽 실시간 반영)
+export function useApprovedJoinRedirect() {
+  useEffect(() => {
+    let ch: ReturnType<typeof supabase.channel> | null = null;
+    supabase.auth.getUser().then(({ data }) => {
+      const uid = data.user?.id;
+      if (!uid) return;
+      ch = supabase.channel(`myjr:${crypto.randomUUID()}`)
+        .on("postgres_changes", { event: "UPDATE", schema: "public", table: "join_requests", filter: `userId=eq.${uid}` },
+          (payload) => {
+            const n = payload.new as { status?: string; ledgerId?: string };
+            if (n?.status === "approved" && n.ledgerId) {
+              setCurrentLedger(n.ledgerId);
+              window.dispatchEvent(new Event("datachange"));
+              window.dispatchEvent(new Event("ledgerchange"));
+            }
+          })
+        .subscribe();
+    });
+    return () => { if (ch) supabase.removeChannel(ch); };
+  }, []);
 }
 export function useMyProfile() {
   const [p, setP] = useState<{ id: string; name: string | null; email: string | null }>({ id: "", name: null, email: null });

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Routes, Route } from "react-router-dom";
 import { useAuth } from "./lib/auth";
+import { useApprovedJoinRedirect } from "./hooks/useLiveData";
 import Login from "./screens/Login";
 import BottomNav from "./components/BottomNav";
 import QuickAddSheet from "./components/QuickAddSheet";
@@ -14,6 +15,7 @@ import Categories from "./screens/Categories";
 export default function App() {
   const { session, loading, recovery } = useAuth();
   const [sheetOpen, setSheetOpen] = useState(false);
+  useApprovedJoinRedirect();
   if (loading) return <div className="min-h-screen" />;
   if (!session || recovery) return <Login />;
   return (
