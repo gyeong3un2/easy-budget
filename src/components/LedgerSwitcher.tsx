@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useLedgers, useCurrentLedgerId } from "../hooks/useLiveData";
-import { setCurrentLedger, createLedger, renameLedger, deleteLedger } from "../lib/db";
+import { setCurrentLedger, createLedger, renameLedger, deleteLedger } from "../lib/api";
+
+const switchTo = (id: string) => { setCurrentLedger(id); window.dispatchEvent(new Event("ledgerchange")); };
 
 export default function LedgerSwitcher({ onClose }: { onClose: () => void }) {
   const ledgers = useLedgers();
@@ -15,7 +17,7 @@ export default function LedgerSwitcher({ onClose }: { onClose: () => void }) {
         {ledgers.map((l) => (
           <div key={l.id} className="flex items-center gap-2 py-2">
             <button className={`flex-1 text-left text-sm ${l.id === currentId ? "text-[color:var(--accent)] font-medium" : ""}`}
-              onClick={async () => { await setCurrentLedger(l.id!); onClose(); }}>
+              onClick={() => { switchTo(l.id!); onClose(); }}>
               {l.id === currentId && <i className="ti ti-check mr-1" aria-hidden="true" />}{l.name}
             </button>
             <button aria-label="이름 수정" onClick={async () => {
@@ -33,7 +35,7 @@ export default function LedgerSwitcher({ onClose }: { onClose: () => void }) {
           <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="새 가계부 이름"
             className="flex-1 text-sm border border-neutral-200 rounded-lg px-3 py-2 outline-none" />
           <button className="text-sm text-[color:var(--accent)]"
-            onClick={async () => { if (newName) { await createLedger(newName); setNewName(""); } }}>추가</button>
+            onClick={async () => { if (newName) { const id = await createLedger(newName); switchTo(id); setNewName(""); onClose(); } }}>추가</button>
         </div>
       </div>
     </div>

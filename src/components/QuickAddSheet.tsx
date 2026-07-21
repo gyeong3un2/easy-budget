@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { parseExpense } from "../lib/parser";
 import { categorize } from "../lib/categorizer";
-import { addTransaction, updateTransaction, getRules, getCurrentLedgerId, listCards, getDefaultCard, listMembers } from "../lib/db";
+import { addTransaction, updateTransaction, getRules, getCurrentLedgerId, listCards, getDefaultCard, listMembers } from "../lib/api";
 import { useCategories } from "../hooks/useLiveData";
 import { CategoryRule, Card, TxKind, Transaction } from "../types";
 
@@ -15,21 +15,21 @@ export default function QuickAddSheet({ onClose, initialDate, editTx }: { onClos
   const [rules, setRules] = useState<CategoryRule[]>([]);
   const [override, setOverride] = useState<string | null>(editTx && editTx.kind !== "income" ? editTx.category : null);
   const [cards, setCards] = useState<Card[]>([]);
-  const [cardId, setCardId] = useState<number | undefined>(editTx?.cardId);
-  const [members, setMembers] = useState<{ id?: number; name: string }[]>([]);
+  const [cardId, setCardId] = useState<string | undefined>(editTx?.cardId);
+  const [members, setMembers] = useState<{ id?: string; name: string }[]>([]);
   const [includesMe, setIncludesMe] = useState(editTx?.includesMe ?? true);
-  const [participantIds, setParticipantIds] = useState<number[]>(editTx?.participantMemberIds ?? []);
+  const [participantIds, setParticipantIds] = useState<string[]>(editTx?.participantMemberIds ?? []);
   const [showDetail, setShowDetail] = useState(!!editTx);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    getRules().then(setRules);
-    getCurrentLedgerId().then((lid) => {
-      if (lid == null) return;
+    const lid = getCurrentLedgerId();
+    if (lid) {
+      getRules(lid).then(setRules);
       listCards(lid).then(setCards);
       if (!editTx) getDefaultCard(lid).then((c) => setCardId(c?.id));
       listMembers(lid).then(setMembers);
-    });
+    }
     inputRef.current?.focus();
   }, []);
 
@@ -49,8 +49,8 @@ export default function QuickAddSheet({ onClose, initialDate, editTx }: { onClos
 
   async function save() {
     if (parsed.amount == null || parsed.amount <= 0) return;
-    const ledgerId = await getCurrentLedgerId();
-    if (ledgerId == null) return;
+    const ledgerId = getCurrentLedgerId();
+    if (!ledgerId) return;
     const fields = {
       ledgerId,
       kind,
@@ -67,7 +67,7 @@ export default function QuickAddSheet({ onClose, initialDate, editTx }: { onClos
     if (editTx?.id != null) {
       await updateTransaction(editTx.id, fields);
     } else {
-      await addTransaction({ ...fields, createdAt: Date.now() });
+      await addTransaction(fields);
     }
     onClose();
   }

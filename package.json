@@ -10,6 +10,7 @@
     "test": "vitest"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.110.7",
     "@tabler/icons-webfont": "^3.24.0",
     "dexie": "^4.0.10",
     "dexie-react-hooks": "^1.1.7",

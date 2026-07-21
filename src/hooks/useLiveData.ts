@@ -1,44 +1,88 @@
-import { useLiveQuery } from "dexie-react-hooks";
-import { db } from "../lib/db";
+import { useEffect, useState } from "react";
+import { supabase } from "../lib/supabase";
+import { getCurrentLedgerId, getLedger, ensureLedger } from "../lib/api";
+import { Ledger, Transaction, Card, Category, Member, IncomeSource } from "../types";
 
-export function useCurrentLedgerId() {
-  return useLiveQuery(async () => (await db.settings.get(1))?.currentLedgerId, []);
-}
-export function useCurrentLedger() {
-  return useLiveQuery(async () => {
-    const lid = (await db.settings.get(1))?.currentLedgerId;
-    return lid != null ? db.ledgers.get(lid) : undefined;
+// 현재 가계부 id (localStorage). 로그인 후 최초 진입 시 ensureLedger로 보장.
+export function useCurrentLedgerId(): string | null {
+  const [id, setId] = useState<string | null>(getCurrentLedgerId());
+  useEffect(() => {
+    let alive = true;
+    ensureLedger().then((lid) => { if (alive) setId(lid); });
+    const onChange = () => setId(getCurrentLedgerId());
+    window.addEventListener("ledgerchange", onChange);
+    return () => { alive = false; window.removeEventListener("ledgerchange", onChange); };
   }, []);
+  return id;
 }
+
+// 특정 테이블을 현재 가계부로 필터링해 구독하는 범용 훅
+function useTable<T>(table: string, ledgerId: string | null, orderCol?: string, orderAsc = true): T[] {
+  const [rows, setRows] = useState<T[]>([]);
+  useEffect(() => {
+    if (!ledgerId) { setRows([]); return; }
+    let alive = true;
+    const fetchRows = async () => {
+      let q = supabase.from(table).select("*").eq("ledgerId", ledgerId);
+      if (orderCol) q = q.order(orderCol, { ascending: orderAsc });
+      const { data } = await q;
+      if (alive) setRows((data as T[]) ?? []);
+    };
+    fetchRows();
+    const ch = supabase.channel(`${table}:${ledgerId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table, filter: `ledgerId=eq.${ledgerId}` }, fetchRows)
+      .subscribe();
+    return () => { alive = false; supabase.removeChannel(ch); };
+  }, [table, ledgerId, orderCol, orderAsc]);
+  return rows;
+}
+
+export function useCurrentLedger(): Ledger | undefined {
+  const id = useCurrentLedgerId();
+  const [ledger, setLedger] = useState<Ledger | undefined>();
+  useEffect(() => {
+    if (!id) { setLedger(undefined); return; }
+    let alive = true;
+    getLedger(id).then((l) => { if (alive) setLedger(l); });
+    return () => { alive = false; };
+  }, [id]);
+  return ledger;
+}
+
+export function useLedgers(): Ledger[] {
+  const [rows, setRows] = useState<Ledger[]>([]);
+  useEffect(() => {
+    let alive = true;
+    const fetchRows = async () => {
+      const { data } = await supabase.from("ledgers").select("*").order("createdAt");
+      if (alive) setRows((data as Ledger[]) ?? []);
+    };
+    fetchRows();
+    const ch = supabase.channel("ledgers")
+      .on("postgres_changes", { event: "*", schema: "public", table: "ledgers" }, fetchRows)
+      .subscribe();
+    return () => { alive = false; supabase.removeChannel(ch); };
+  }, []);
+  return rows;
+}
+
 export function useTransactions() {
-  return useLiveQuery(async () => {
-    const lid = (await db.settings.get(1))?.currentLedgerId;
-    if (lid == null) return [];
-    const arr = await db.transactions.where("ledgerId").equals(lid).sortBy("date");
-    return arr.reverse();
-  }, []) ?? [];
-}
-export function useLedgers() {
-  return useLiveQuery(() => db.ledgers.orderBy("id").toArray(), []) ?? [];
+  const id = useCurrentLedgerId();
+  return useTable<Transaction>("transactions", id, "date", false);
 }
 export function useCards() {
-  return useLiveQuery(async () => {
-    const lid = (await db.settings.get(1))?.currentLedgerId;
-    return lid != null ? db.cards.where("ledgerId").equals(lid).toArray() : [];
-  }, []) ?? [];
+  const id = useCurrentLedgerId();
+  return useTable<Card>("cards", id);
 }
 export function useCategories() {
-  return useLiveQuery(() => db.categories.orderBy("id").toArray(), []) ?? [];
+  const id = useCurrentLedgerId();
+  return useTable<Category>("categories", id, "name");
 }
 export function useMembers() {
-  return useLiveQuery(async () => {
-    const lid = (await db.settings.get(1))?.currentLedgerId;
-    return lid != null ? db.members.where("ledgerId").equals(lid).toArray() : [];
-  }, []) ?? [];
+  const id = useCurrentLedgerId();
+  return useTable<Member>("members", id);
 }
 export function useIncomeSources() {
-  return useLiveQuery(async () => {
-    const lid = (await db.settings.get(1))?.currentLedgerId;
-    return lid != null ? db.incomeSources.where("ledgerId").equals(lid).toArray() : [];
-  }, []) ?? [];
+  const id = useCurrentLedgerId();
+  return useTable<IncomeSource>("incomeSources", id);
 }

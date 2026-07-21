@@ -1,6 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { useCards, useTransactions } from "../hooks/useLiveData";
-import { updateTransaction, addCard, updateCard, deleteCard, getCurrentLedgerId } from "../lib/db";
+import { updateTransaction, addCard, updateCard, deleteCard, getCurrentLedgerId } from "../lib/api";
 import { cardBill } from "../lib/billing";
 import { Settlement } from "../types";
 import Header from "../components/Header";
@@ -16,8 +16,8 @@ export default function Cards() {
 
   async function add() {
     const name = prompt("카드 이름");
-    const lid = await getCurrentLedgerId();
-    if (name && lid != null) {
+    const lid = getCurrentLedgerId();
+    if (name && lid) {
       addCard({ ledgerId: lid, name, type: "credit", color: "blue", isDefault: cards.length === 0, paymentDay: 1, cycleStartDay: 1, paymentMonthOffset: 1 });
     }
   }
@@ -60,17 +60,17 @@ export default function Cards() {
             )}
 
             <div className="flex items-center gap-3 pt-2 border-t border-neutral-100 text-xs text-neutral-500">
-              <select value={c.type} onChange={(e) => updateCard(c.id!, { type: e.target.value as "credit" | "check" })} className="text-xs">
+              <select value={c.type} onChange={(e) => updateCard(c.id!, c.ledgerId, { type: e.target.value as "credit" | "check" })} className="text-xs">
                 <option value="credit">신용</option>
                 <option value="check">체크</option>
               </select>
-              <label className="flex items-center gap-1"><input type="checkbox" checked={c.isDefault} onChange={() => updateCard(c.id!, { isDefault: true })} />기본</label>
+              <label className="flex items-center gap-1"><input type="checkbox" checked={c.isDefault} onChange={() => updateCard(c.id!, c.ledgerId, { isDefault: true })} />기본</label>
             </div>
             {c.type === "credit" && (
               <div className="flex items-center gap-2 mt-2 text-xs text-neutral-500">
-                결제일<input type="number" min={1} max={31} defaultValue={c.paymentDay} className="w-12 border border-neutral-200 rounded px-1" onBlur={(e) => updateCard(c.id!, { paymentDay: Number(e.target.value) })} />
-                시작일<input type="number" min={1} max={31} defaultValue={c.cycleStartDay} className="w-12 border border-neutral-200 rounded px-1" onBlur={(e) => updateCard(c.id!, { cycleStartDay: Number(e.target.value) })} />
-                +월<input type="number" min={0} max={2} defaultValue={c.paymentMonthOffset} className="w-10 border border-neutral-200 rounded px-1" onBlur={(e) => updateCard(c.id!, { paymentMonthOffset: Number(e.target.value) })} />
+                결제일<input type="number" min={1} max={31} defaultValue={c.paymentDay} className="w-12 border border-neutral-200 rounded px-1" onBlur={(e) => updateCard(c.id!, c.ledgerId, { paymentDay: Number(e.target.value) })} />
+                시작일<input type="number" min={1} max={31} defaultValue={c.cycleStartDay} className="w-12 border border-neutral-200 rounded px-1" onBlur={(e) => updateCard(c.id!, c.ledgerId, { cycleStartDay: Number(e.target.value) })} />
+                +월<input type="number" min={0} max={2} defaultValue={c.paymentMonthOffset} className="w-10 border border-neutral-200 rounded px-1" onBlur={(e) => updateCard(c.id!, c.ledgerId, { paymentMonthOffset: Number(e.target.value) })} />
               </div>
             )}
           </div>

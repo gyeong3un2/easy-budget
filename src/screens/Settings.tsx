@@ -1,44 +1,30 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  exportJSON, importJSON, getCurrentLedgerId, addMember, deleteMember,
+  getCurrentLedgerId, addMember, deleteMember,
   addIncomeSource, updateIncomeSource, deleteIncomeSource,
-} from "../lib/db";
+} from "../lib/api";
 import { useMembers, useIncomeSources } from "../hooks/useLiveData";
+import { useAuth } from "../lib/auth";
 import Header from "../components/Header";
 import IncomeSourceEditSheet from "../components/IncomeSourceEditSheet";
 
-type EditingSrc = { id?: number; name: string; amount: number; day: number } | null;
+type EditingSrc = { id?: string; name: string; amount: number; day: number } | null;
 
 export default function Settings() {
   const nav = useNavigate();
+  const { signOut } = useAuth();
   const members = useMembers();
   const incomeSources = useIncomeSources();
   const [memberName, setMemberName] = useState("");
   const [editingSrc, setEditingSrc] = useState<EditingSrc>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
 
-  async function download() {
-    const blob = new Blob([await exportJSON()], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url; a.download = `simple-budget-${Date.now()}.json`; a.click();
-    URL.revokeObjectURL(url);
-  }
-  async function upload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    if (!confirm("불러오면 지금 저장된 모든 데이터가 백업 파일 내용으로 덮어써집니다. 계속할까요?")) return;
-    await importJSON(await file.text());
-    alert("복원 완료");
-  }
   async function saveSource(name: string, amount: number, day: number) {
     if (editingSrc?.id != null) {
       await updateIncomeSource(editingSrc.id, { name, amount, day });
     } else {
-      const lid = await getCurrentLedgerId();
-      if (lid != null) await addIncomeSource(lid, name, amount, day);
+      const lid = getCurrentLedgerId();
+      if (lid) await addIncomeSource(lid, name, amount, day);
     }
     setEditingSrc(null);
   }
@@ -91,17 +77,13 @@ export default function Settings() {
             <input value={memberName} onChange={(e) => setMemberName(e.target.value)} placeholder="이름 (예: 배우자)"
               className="flex-1 text-xs border border-neutral-200 rounded px-2 py-1 outline-none" />
             <button className="text-xs text-[color:var(--accent)]"
-              onClick={async () => { const lid = await getCurrentLedgerId(); if (lid != null && memberName) { await addMember(lid, memberName); setMemberName(""); } }}>추가</button>
+              onClick={async () => { const lid = getCurrentLedgerId(); if (lid && memberName) { await addMember(lid, memberName); setMemberName(""); } }}>추가</button>
           </div>
         </div>
 
-        <button onClick={download} className="w-full flex items-center gap-2 bg-white border border-neutral-200 rounded-xl px-3 py-3 text-sm mb-2">
-          <i className="ti ti-download text-neutral-500" aria-hidden="true" /> 데이터 백업 (JSON)
+        <button onClick={signOut} className="w-full flex items-center gap-2 bg-white border border-neutral-200 rounded-xl px-3 py-3 text-sm text-red-500">
+          <i className="ti ti-logout text-base" aria-hidden="true" /> 로그아웃
         </button>
-        <button onClick={() => fileRef.current?.click()} className="w-full flex items-center gap-2 bg-white border border-neutral-200 rounded-xl px-3 py-3 text-sm">
-          <i className="ti ti-upload text-neutral-500" aria-hidden="true" /> 백업 불러오기
-        </button>
-        <input ref={fileRef} type="file" accept="application/json" hidden onChange={upload} />
       </div>
 
       {editingSrc && (

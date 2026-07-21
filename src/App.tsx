@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Routes, Route } from "react-router-dom";
-import { seedDefaults } from "./lib/db";
+import { useAuth } from "./lib/auth";
+import Login from "./screens/Login";
 import BottomNav from "./components/BottomNav";
 import QuickAddSheet from "./components/QuickAddSheet";
 import Home from "./screens/Home";
@@ -11,8 +12,10 @@ import Calendar from "./screens/Calendar";
 import Categories from "./screens/Categories";
 
 export default function App() {
+  const { session, loading } = useAuth();
   const [sheetOpen, setSheetOpen] = useState(false);
-  useEffect(() => { seedDefaults(); }, []);
+  if (loading) return <div className="min-h-screen" />;
+  if (!session) return <Login />;
   return (
     <div className="max-w-md mx-auto min-h-screen pb-20">
       <Routes>

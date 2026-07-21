@@ -3,59 +3,55 @@ export type CardType = "credit" | "check";
 export type TxKind = "expense" | "income";
 
 export interface Transaction {
-  id?: number;
-  ledgerId: number;
-  kind?: TxKind;         // 없으면 expense (기존 데이터 호환)
+  id?: string;
+  ledgerId: string;
+  kind?: TxKind;         // 없으면 expense
   amount: number;
   description: string;
   category: string;
   rawText: string;
   date: string;          // yyyy-mm-dd
-  createdAt: number;
-  cardId?: number;
+  createdAt?: string;    // DB 기본값(now())
+  cardId?: string;
   includesMe: boolean;             // 내가 참여했는지 (기본 true)
-  participantMemberIds: number[];  // 함께한 구성원 id들
+  participantMemberIds: string[];  // 함께한 구성원 id들
   settlement?: Settlement; // 신용카드일 때만 의미
 }
 
 export interface CategoryRule {
-  id?: number;
+  id?: string;
+  ledgerId?: string;
   keyword: string;
   category: string;
   source: "default" | "user";
 }
 
-export interface Settings {
-  id?: number;           // 항상 1
-  currentLedgerId?: number;
-}
-
 export interface Category {
-  id?: number;
+  id?: string;
+  ledgerId?: string;
   name: string;
   icon: string;
   color: string;
 }
 
 export interface Ledger {
-  id?: number;
+  id?: string;
   name: string;
-  monthlyIncome: number;      // (레거시) 단일 고정 수입 — v7부터 incomeSources로 이전
-  fixedIncomeDay?: number;    // (레거시) 고정 수입 지정일
-  createdAt: number;
+  ownerId?: string;
+  createdAt?: string;
 }
 
 export interface IncomeSource {
-  id?: number;
-  ledgerId: number;
+  id?: string;
+  ledgerId: string;
   name: string;    // 예: 월급, 부업
   amount: number;
   day: number;     // 입금일 1-31
 }
 
 export interface Card {
-  id?: number;
-  ledgerId: number;
+  id?: string;
+  ledgerId: string;
   name: string;
   type: CardType;
   color: string;         // tabler 색 키
@@ -66,7 +62,7 @@ export interface Card {
 }
 
 export interface Member {
-  id?: number;
-  ledgerId: number;
+  id?: string;
+  ledgerId: string;
   name: string;
 }

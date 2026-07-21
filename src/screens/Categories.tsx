@@ -1,31 +1,35 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useLiveQuery } from "dexie-react-hooks";
-import { db, addCategory, updateCategory, deleteCategory, countTxByCategory, addUserRule, deleteRule } from "../lib/db";
-import { useCategories } from "../hooks/useLiveData";
+import { addCategory, updateCategory, deleteCategory, countTxByCategory, addUserRule, deleteRule, getRules } from "../lib/api";
+import { useCategories, useCurrentLedgerId } from "../hooks/useLiveData";
 import CategoryEditSheet, { ICON_CHOICES } from "../components/CategoryEditSheet";
 import Header from "../components/Header";
+import { CategoryRule } from "../types";
 
-type Editing = { id?: number; name: string; icon: string } | null;
+type Editing = { id?: string; name: string; icon: string } | null;
 
 export default function Categories() {
   const nav = useNavigate();
+  const lid = useCurrentLedgerId();
   const categories = useCategories();
-  const rules = useLiveQuery(() => db.rules.toArray(), []) ?? [];
+  const [rules, setRules] = useState<CategoryRule[]>([]);
   const [q, setQ] = useState("");
   const [kw, setKw] = useState("");
   const [ruleCat, setRuleCat] = useState("");
   const [editing, setEditing] = useState<Editing>(null);
 
+  const reloadRules = () => { if (lid) getRules(lid).then(setRules); };
+  useEffect(reloadRules, [lid]);
+
   const filteredRules = rules.filter((r) => r.keyword.includes(q) || r.category.includes(q));
 
-  async function remove(id: number, name: string) {
-    if (name === "기타") return;
-    const n = await countTxByCategory(name);
+  async function remove(id: string, name: string) {
+    if (name === "기타" || !lid) return;
+    const n = await countTxByCategory(lid, name);
     const msg = n > 0
       ? `'${name}'에 지출 ${n}건이 있어요. 삭제하면 그 지출은 '기타'로 옮겨집니다. 그래도 삭제할까요?`
       : `'${name}' 카테고리를 삭제할까요?`;
-    if (confirm(msg)) await deleteCategory(id, name);
+    if (confirm(msg)) await deleteCategory(id, lid, name);
   }
 
   return (
@@ -66,7 +70,7 @@ export default function Categories() {
             <div key={r.id} className="flex items-center gap-2 px-3 py-2 text-xs border-b border-neutral-100 last:border-0">
               <span className="flex-1">{r.keyword}{r.source === "user" && <span className="text-neutral-400"> ·직접</span>}</span>
               <span className="text-neutral-500">{r.category}</span>
-              <button aria-label="규칙 삭제" onClick={() => deleteRule(r.id!)}><i className="ti ti-x text-neutral-300 text-sm" aria-hidden="true" /></button>
+              <button aria-label="규칙 삭제" onClick={async () => { await deleteRule(r.id!); reloadRules(); }}><i className="ti ti-x text-neutral-300 text-sm" aria-hidden="true" /></button>
             </div>
           ))}
           {filteredRules.length === 0 && <p className="px-3 py-3 text-xs text-neutral-400">검색 결과 없음</p>}
@@ -80,7 +84,7 @@ export default function Categories() {
           <button className="text-xs text-[color:var(--accent)]"
             onClick={async () => {
               const cat = ruleCat || categories[0]?.name;
-              if (kw && cat) { await addUserRule(kw, cat); setKw(""); }
+              if (kw && cat && lid) { await addUserRule(lid, kw, cat); setKw(""); reloadRules(); }
             }}>추가</button>
         </div>
       </div>
@@ -92,8 +96,9 @@ export default function Categories() {
           initialIcon={editing.icon}
           onClose={() => setEditing(null)}
           onSave={async (name, icon) => {
-            if (editing.id == null) await addCategory(name, icon);
-            else await updateCategory(editing.id, editing.name, name, icon);
+            if (!lid) return;
+            if (editing.id == null) await addCategory(lid, name, icon);
+            else await updateCategory(editing.id, lid, editing.name, name, icon);
             setEditing(null);
           }}
         />

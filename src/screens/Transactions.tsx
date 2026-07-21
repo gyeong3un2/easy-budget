@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTransactions, useMembers, useCategories } from "../hooks/useLiveData";
-import { deleteTransaction } from "../lib/db";
+import { deleteTransaction } from "../lib/api";
 import { Transaction } from "../types";
 import QuickAddSheet from "../components/QuickAddSheet";
 import Header from "../components/Header";
@@ -19,7 +19,7 @@ export default function Transactions() {
     const textOk = t.description.includes(q) || t.category.includes(q);
     let payerOk = true;
     if (payerFilter === "me") payerOk = t.includesMe;
-    else if (payerFilter.startsWith("member:")) payerOk = (t.participantMemberIds ?? []).includes(Number(payerFilter.slice(7)));
+    else if (payerFilter.startsWith("member:")) payerOk = (t.participantMemberIds ?? []).includes(payerFilter.slice(7));
     return textOk && payerOk;
   });
   const participantsLabel = (t: typeof txs[number]) => {

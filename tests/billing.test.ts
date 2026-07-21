@@ -3,24 +3,24 @@ import { cardBill } from "../src/lib/billing";
 import { Card, Transaction } from "../src/types";
 
 const credit: Card = {
-  id: 1, ledgerId: 1, name: "신한", type: "credit", color: "blue", isDefault: true,
+  id: "1", ledgerId: "1", name: "신한", type: "credit", color: "blue", isDefault: true,
   paymentDay: 1, cycleStartDay: 15, paymentMonthOffset: 1,
 };
 const check: Card = {
-  id: 2, ledgerId: 1, name: "체크", type: "check", color: "green", isDefault: false,
+  id: "2", ledgerId: "1", name: "체크", type: "check", color: "green", isDefault: false,
   paymentDay: 1, cycleStartDay: 1, paymentMonthOffset: 1,
 };
 
 const tx = (date: string, amount: number, settlement?: "pending" | "paid" | "prefunded"): Transaction => ({
-  ledgerId: 1, amount, date, description: "", rawText: "", createdAt: 0,
-  category: "기타", cardId: 1, includesMe: true, participantMemberIds: [], settlement,
+  ledgerId: "1", amount, date, description: "", rawText: "",
+  category: "기타", cardId: "1", includesMe: true, participantMemberIds: [], settlement,
 });
 
 describe("cardBill", () => {
   const today = new Date(2026, 2, 20); // 2026-03-20 (월 index 2 = 3월)
 
   it("체크카드는 결제예정 없음, 이번 달 사용액만", () => {
-    const txs = [{ ...tx("2026-03-05", 10000), cardId: 2 }];
+    const txs = [{ ...tx("2026-03-05", 10000), cardId: "2" }];
     const bill = cardBill(check, txs, today);
     expect(bill.nextPaymentDate).toBeNull();
     expect(bill.monthlyUsage).toBe(10000);
