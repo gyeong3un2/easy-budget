@@ -4,6 +4,9 @@ import { DEFAULT_RULES, DEFAULT_CATEGORIES, DEFAULT_LEDGER_NAME } from "./defaul
 
 const CUR_KEY = "sb.currentLedgerId";
 
+// 데이터 변경 후 훅들이 즉시 리페치하도록 알림 (Realtime 미설정 시에도 동작)
+const touch = () => window.dispatchEvent(new Event("datachange"));
+
 // --- current ledger (device-local) ---
 export function getCurrentLedgerId(): string | null {
   return localStorage.getItem(CUR_KEY);
@@ -30,17 +33,24 @@ export async function createLedger(name: string): Promise<string> {
   // 기본 카테고리/규칙 시드 (가계부별)
   await supabase.from("categories").insert(DEFAULT_CATEGORIES.map((c) => ({ ...c, ledgerId: id })));
   await supabase.from("rules").insert(DEFAULT_RULES.map((r) => ({ ...r, ledgerId: id })));
+  touch();
   return id;
 }
 export async function renameLedger(id: string, name: string) {
-  await supabase.from("ledgers").update({ name }).eq("id", id);
+  await supabase.from("ledgers").update({ name }).eq("id", id); touch();
 }
 export async function deleteLedger(id: string) {
-  await supabase.from("ledgers").delete().eq("id", id); // 하위는 on delete cascade
+  await supabase.from("ledgers").delete().eq("id", id); touch(); // 하위는 on delete cascade
 }
 
-// 로그인 후 최초 진입 시 가계부가 없으면 기본 가계부 생성, 현재 가계부 보장
-export async function ensureLedger(): Promise<string> {
+// 로그인 후 최초 진입 시 가계부가 없으면 기본 가계부 생성, 현재 가계부 보장.
+// 여러 훅이 동시에 호출해도 기본 가계부가 중복 생성되지 않도록 in-flight 프로미스를 공유.
+let ensuring: Promise<string> | null = null;
+export function ensureLedger(): Promise<string> {
+  if (!ensuring) ensuring = _ensureLedger();
+  return ensuring;
+}
+async function _ensureLedger(): Promise<string> {
   const ledgers = await listLedgers();
   let id = getCurrentLedgerId();
   if (ledgers.length === 0) {
@@ -52,6 +62,11 @@ export async function ensureLedger(): Promise<string> {
   }
   return id!;
 }
+// 로그아웃 시 캐시/현재 가계부 초기화 (다른 계정으로 로그인 대비)
+export function resetLedgerCache() {
+  ensuring = null;
+  localStorage.removeItem(CUR_KEY);
+}
 
 // --- transactions ---
 export async function listTransactions(ledgerId: string): Promise<Transaction[]> {
@@ -60,13 +75,13 @@ export async function listTransactions(ledgerId: string): Promise<Transaction[]>
   return data ?? [];
 }
 export async function addTransaction(t: Omit<Transaction, "id" | "createdAt">) {
-  await supabase.from("transactions").insert(t);
+  await supabase.from("transactions").insert(t); touch();
 }
 export async function updateTransaction(id: string, patch: Partial<Transaction>) {
-  await supabase.from("transactions").update(patch).eq("id", id);
+  await supabase.from("transactions").update(patch).eq("id", id); touch();
 }
 export async function deleteTransaction(id: string) {
-  await supabase.from("transactions").delete().eq("id", id);
+  await supabase.from("transactions").delete().eq("id", id); touch();
 }
 
 // --- rules (per ledger) ---
@@ -75,10 +90,10 @@ export async function getRules(ledgerId: string): Promise<CategoryRule[]> {
   return data ?? [];
 }
 export async function addUserRule(ledgerId: string, keyword: string, category: string) {
-  await supabase.from("rules").insert({ ledgerId, keyword, category, source: "user" });
+  await supabase.from("rules").insert({ ledgerId, keyword, category, source: "user" }); touch();
 }
 export async function deleteRule(id: string) {
-  await supabase.from("rules").delete().eq("id", id);
+  await supabase.from("rules").delete().eq("id", id); touch();
 }
 
 // --- categories (per ledger) ---
@@ -87,14 +102,14 @@ export async function listCategories(ledgerId: string): Promise<Category[]> {
   return data ?? [];
 }
 export async function addCategory(ledgerId: string, name: string, icon = "circle", color = "gray") {
-  await supabase.from("categories").insert({ ledgerId, name, icon, color });
+  await supabase.from("categories").insert({ ledgerId, name, icon, color }); touch();
 }
 export async function updateCategory(id: string, ledgerId: string, oldName: string, name: string, icon: string) {
   if (name !== oldName) {
     await supabase.from("transactions").update({ category: name }).eq("ledgerId", ledgerId).eq("category", oldName);
     await supabase.from("rules").update({ category: name }).eq("ledgerId", ledgerId).eq("category", oldName);
   }
-  await supabase.from("categories").update({ name, icon }).eq("id", id);
+  await supabase.from("categories").update({ name, icon }).eq("id", id); touch();
 }
 export async function countTxByCategory(ledgerId: string, name: string): Promise<number> {
   const { count } = await supabase.from("transactions").select("id", { count: "exact", head: true })
@@ -104,7 +119,7 @@ export async function countTxByCategory(ledgerId: string, name: string): Promise
 export async function deleteCategory(id: string, ledgerId: string, name: string) {
   await supabase.from("transactions").update({ category: "기타" }).eq("ledgerId", ledgerId).eq("category", name);
   await supabase.from("rules").delete().eq("ledgerId", ledgerId).eq("category", name);
-  await supabase.from("categories").delete().eq("id", id);
+  await supabase.from("categories").delete().eq("id", id); touch();
 }
 
 // --- cards (per ledger) ---
@@ -118,14 +133,14 @@ export async function getDefaultCard(ledgerId: string): Promise<Card | undefined
 }
 export async function addCard(card: Omit<Card, "id">) {
   if (card.isDefault) await supabase.from("cards").update({ isDefault: false }).eq("ledgerId", card.ledgerId);
-  await supabase.from("cards").insert(card);
+  await supabase.from("cards").insert(card); touch();
 }
 export async function updateCard(id: string, ledgerId: string, patch: Partial<Card>) {
   if (patch.isDefault) await supabase.from("cards").update({ isDefault: false }).eq("ledgerId", ledgerId);
-  await supabase.from("cards").update(patch).eq("id", id);
+  await supabase.from("cards").update(patch).eq("id", id); touch();
 }
 export async function deleteCard(id: string) {
-  await supabase.from("cards").delete().eq("id", id);
+  await supabase.from("cards").delete().eq("id", id); touch();
 }
 
 // --- members (per ledger) ---
@@ -134,10 +149,10 @@ export async function listMembers(ledgerId: string): Promise<Member[]> {
   return data ?? [];
 }
 export async function addMember(ledgerId: string, name: string) {
-  await supabase.from("members").insert({ ledgerId, name });
+  await supabase.from("members").insert({ ledgerId, name }); touch();
 }
 export async function deleteMember(id: string) {
-  await supabase.from("members").delete().eq("id", id);
+  await supabase.from("members").delete().eq("id", id); touch();
 }
 
 // --- income sources (per ledger) ---
@@ -146,11 +161,11 @@ export async function listIncomeSources(ledgerId: string): Promise<IncomeSource[
   return data ?? [];
 }
 export async function addIncomeSource(ledgerId: string, name: string, amount: number, day: number) {
-  await supabase.from("incomeSources").insert({ ledgerId, name, amount, day });
+  await supabase.from("incomeSources").insert({ ledgerId, name, amount, day }); touch();
 }
 export async function updateIncomeSource(id: string, patch: Partial<IncomeSource>) {
-  await supabase.from("incomeSources").update(patch).eq("id", id);
+  await supabase.from("incomeSources").update(patch).eq("id", id); touch();
 }
 export async function deleteIncomeSource(id: string) {
-  await supabase.from("incomeSources").delete().eq("id", id);
+  await supabase.from("incomeSources").delete().eq("id", id); touch();
 }

@@ -29,10 +29,19 @@ function useTable<T>(table: string, ledgerId: string | null, orderCol?: string, 
       if (alive) setRows((data as T[]) ?? []);
     };
     fetchRows();
-    const ch = supabase.channel(`${table}:${ledgerId}`)
+    // 채널 이름은 구독마다 고유해야 함(같은 테이블을 여러 컴포넌트가 구독하면 이름 충돌로 크래시)
+    const ch = supabase.channel(`${table}:${ledgerId}:${crypto.randomUUID()}`)
       .on("postgres_changes", { event: "*", schema: "public", table, filter: `ledgerId=eq.${ledgerId}` }, fetchRows)
       .subscribe();
-    return () => { alive = false; supabase.removeChannel(ch); };
+    const onFocus = () => { if (document.visibilityState === "visible") fetchRows(); };
+    window.addEventListener("datachange", fetchRows);
+    document.addEventListener("visibilitychange", onFocus);
+    return () => {
+      alive = false;
+      supabase.removeChannel(ch);
+      window.removeEventListener("datachange", fetchRows);
+      document.removeEventListener("visibilitychange", onFocus);
+    };
   }, [table, ledgerId, orderCol, orderAsc]);
   return rows;
 }
@@ -58,10 +67,11 @@ export function useLedgers(): Ledger[] {
       if (alive) setRows((data as Ledger[]) ?? []);
     };
     fetchRows();
-    const ch = supabase.channel("ledgers")
+    const ch = supabase.channel(`ledgers:${crypto.randomUUID()}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "ledgers" }, fetchRows)
       .subscribe();
-    return () => { alive = false; supabase.removeChannel(ch); };
+    window.addEventListener("datachange", fetchRows);
+    return () => { alive = false; supabase.removeChannel(ch); window.removeEventListener("datachange", fetchRows); };
   }, []);
   return rows;
 }

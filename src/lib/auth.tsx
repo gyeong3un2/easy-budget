@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
 import { Session } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
+import { resetLedgerCache } from "./api";
 
 const SYNTH_DOMAIN = "simple-budget.local";
 const emailFor = (username: string) => `${username.trim().toLowerCase()}@${SYNTH_DOMAIN}`;
@@ -41,7 +42,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  async function signOut() { await supabase.auth.signOut(); }
+  async function signOut() {
+    resetLedgerCache();
+    await supabase.auth.signOut({ scope: "local" });
+    setSession(null);
+  }
 
   return <Ctx.Provider value={{ session, loading, signIn, signUp, signOut }}>{children}</Ctx.Provider>;
 }
