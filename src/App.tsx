@@ -12,6 +12,7 @@ import Settings from "./screens/Settings";
 import Cards from "./screens/Cards";
 import Calendar from "./screens/Calendar";
 import Categories from "./screens/Categories";
+import LedgerManage from "./screens/LedgerManage";
 
 export default function App() {
   const { session, loading, recovery } = useAuth();
@@ -28,6 +29,7 @@ export default function App() {
         <Route path="/" element={<Home />} />
         <Route path="/history" element={<Transactions />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/ledger" element={<LedgerManage />} />
         <Route path="/cards" element={<Cards />} />
         <Route path="/calendar" element={<Calendar />} />
         <Route path="/categories" element={<Categories />} />
