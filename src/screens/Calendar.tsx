@@ -63,18 +63,20 @@ export default function Calendar() {
           <button aria-label="다음 달" onClick={() => move(1)}><i className="ti ti-chevron-right text-neutral-500" aria-hidden="true" /></button>
         </div>
 
-        <div className="bg-white border border-neutral-200 rounded-xl px-4 py-4 mb-3 tabular-nums">
-          <div className="flex items-start justify-between gap-2">
+        <div className="px-1 pb-3.5 mb-3 border-b border-neutral-100 tabular-nums">
+          <div className="flex items-end justify-between gap-2">
             <div>
               <p className="text-[12px] text-neutral-400 mb-1">{m}월에 쓴 돈</p>
               <p className="text-[28px] font-medium text-neutral-900 leading-none tracking-tight">
                 {monthExpense.toLocaleString()}<span className="text-[15px] text-neutral-400 ml-0.5">원</span>
               </p>
             </div>
-            <div className="flex items-center gap-1.5 bg-[color:var(--bg-accent)] rounded-full px-2.5 py-1 shrink-0">
-              <span className="w-1.5 h-1.5 rounded-full bg-[color:var(--accent)]" />
-              <span className="text-[12px] text-[color:var(--accent)]">수입 {monthIncome.toLocaleString()}</span>
-            </div>
+            {monthIncome > 0 && (
+              <div className="flex items-center gap-1.5 bg-[color:var(--bg-accent)] rounded-full px-2.5 py-1 shrink-0">
+                <span className="w-1.5 h-1.5 rounded-full bg-[color:var(--accent)]" />
+                <span className="text-[12px] text-[color:var(--accent)]">수입 {monthIncome.toLocaleString()}</span>
+              </div>
+            )}
           </div>
         </div>
 
