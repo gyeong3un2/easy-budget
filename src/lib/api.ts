@@ -1,5 +1,5 @@
 import { supabase } from "./supabase";
-import { Transaction, CategoryRule, Ledger, Card, Member, LedgerMember, Category, IncomeSource } from "../types";
+import { Transaction, CategoryRule, Ledger, Card, Member, LedgerMember, JoinRequest, Category, IncomeSource } from "../types";
 import { DEFAULT_RULES, DEFAULT_CATEGORIES, DEFAULT_LEDGER_NAME } from "./defaults";
 
 const CUR_KEY = "sb.currentLedgerId";
@@ -193,6 +193,35 @@ export async function transferOwnership(ledgerId: string, targetUserId: string) 
   if (error) throw error;
   touch();
 }
+
+// --- invites / join requests ---
+const gen8 = () => String(Math.floor(10000000 + Math.random() * 90000000)); // 8자리
+export async function createInvite(ledgerId: string): Promise<{ code: string; expiresAt: string }> {
+  const { data: { user } } = await supabase.auth.getUser();
+  const code = gen8();
+  const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+  const { error } = await supabase.from("ledger_invites").insert({ ledgerId, code, createdBy: user!.id, expiresAt });
+  if (error) return createInvite(ledgerId); // 코드 충돌 시 재시도
+  touch();
+  return { code, expiresAt };
+}
+export async function requestJoin(code: string, nickname: string): Promise<void> {
+  const { error } = await supabase.rpc("request_join", { p_code: code, p_nickname: nickname });
+  if (error) {
+    if (error.message.includes("already_member")) throw new Error("이미 참여 중인 가계부예요.");
+    if (error.message.includes("invalid_or_expired")) throw new Error("코드가 없거나 만료됐어요.");
+    throw new Error("참여 요청에 실패했어요.");
+  }
+}
+export async function approveJoin(id: string) { const { error } = await supabase.rpc("approve_join", { p_request_id: id }); if (error) throw error; touch(); }
+export async function rejectJoin(id: string) { const { error } = await supabase.rpc("reject_join", { p_request_id: id }); if (error) throw error; touch(); }
+export async function myPendingRequests(): Promise<JoinRequest[]> {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return [];
+  const { data } = await supabase.from("join_requests").select("*").eq("userId", user.id).eq("status", "pending");
+  return data ?? [];
+}
+export async function cancelMyRequest(id: string) { await supabase.from("join_requests").delete().eq("id", id); touch(); }
 
 // --- income sources (per ledger) ---
 export async function listIncomeSources(ledgerId: string): Promise<IncomeSource[]> {

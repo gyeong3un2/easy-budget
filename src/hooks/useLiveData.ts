@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { getCurrentLedgerId, getLedger, ensureLedger, getMyProfile } from "../lib/api";
-import { Ledger, Transaction, Card, Category, LedgerMember, IncomeSource } from "../types";
+import { Ledger, Transaction, Card, Category, LedgerMember, JoinRequest, IncomeSource } from "../types";
 
 // 현재 가계부 id (localStorage). 로그인 후 최초 진입 시 ensureLedger로 보장.
 export function useCurrentLedgerId(): string | null {
@@ -97,6 +97,25 @@ export function useMyMembership(): LedgerMember | undefined {
   const [uid, setUid] = useState<string | null>(null);
   useEffect(() => { supabase.auth.getUser().then(({ data }) => setUid(data.user?.id ?? null)); }, []);
   return members.find((m) => m.userId === uid);
+}
+export function usePendingRequests(): JoinRequest[] {
+  const id = useCurrentLedgerId();
+  const [rows, setRows] = useState<JoinRequest[]>([]);
+  useEffect(() => {
+    if (!id) { setRows([]); return; }
+    let a = true;
+    const f = async () => {
+      const { data } = await supabase.from("join_requests").select("*").eq("ledgerId", id).eq("status", "pending").order("createdAt");
+      if (a) setRows((data as JoinRequest[]) ?? []);
+    };
+    f();
+    const ch = supabase.channel(`jr:${id}:${crypto.randomUUID()}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "join_requests", filter: `ledgerId=eq.${id}` }, f)
+      .subscribe();
+    window.addEventListener("datachange", f);
+    return () => { a = false; supabase.removeChannel(ch); window.removeEventListener("datachange", f); };
+  }, [id]);
+  return rows;
 }
 export function useMyProfile() {
   const [p, setP] = useState<{ id: string; name: string | null; email: string | null }>({ id: "", name: null, email: null });

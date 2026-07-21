@@ -1,13 +1,16 @@
 import { useState } from "react";
-import { useLedgers, useCurrentLedgerId } from "../hooks/useLiveData";
+import { useLedgers, useCurrentLedgerId, useMyProfile } from "../hooks/useLiveData";
 import { setCurrentLedger, createLedger, renameLedger, deleteLedger } from "../lib/api";
+import JoinSheet from "./JoinSheet";
 
 const switchTo = (id: string) => { setCurrentLedger(id); window.dispatchEvent(new Event("ledgerchange")); };
 
 export default function LedgerSwitcher({ onClose }: { onClose: () => void }) {
   const ledgers = useLedgers();
   const currentId = useCurrentLedgerId();
+  const me = useMyProfile();
   const [newName, setNewName] = useState("");
+  const [join, setJoin] = useState(false);
 
   return (
     <div className="fixed inset-0 z-50 bg-black/40 flex items-end" onClick={onClose}>
@@ -37,7 +40,12 @@ export default function LedgerSwitcher({ onClose }: { onClose: () => void }) {
           <button className="text-sm text-[color:var(--accent)]"
             onClick={async () => { if (newName) { const id = await createLedger(newName); switchTo(id); setNewName(""); onClose(); } }}>추가</button>
         </div>
+        <button className="w-full flex items-center justify-center gap-1.5 mt-2 text-sm text-neutral-600 py-2"
+          onClick={() => setJoin(true)}>
+          <i className="ti ti-ticket text-base" aria-hidden="true" /> 초대 코드로 참여
+        </button>
       </div>
+      {join && <JoinSheet defaultName={me.name ?? ""} onClose={() => setJoin(false)} />}
     </div>
   );
 }

@@ -3,12 +3,13 @@ import { useNavigate } from "react-router-dom";
 import {
   getCurrentLedgerId,
   addIncomeSource, updateIncomeSource, deleteIncomeSource,
-  updateMyName, updateMyNickname,
+  updateMyName, updateMyNickname, approveJoin, rejectJoin,
 } from "../lib/api";
-import { useMembers, useMyMembership, useIncomeSources, useMyProfile } from "../hooks/useLiveData";
+import { useMembers, useMyMembership, useIncomeSources, useMyProfile, useCurrentLedgerId, usePendingRequests } from "../hooks/useLiveData";
 import { useAuth } from "../lib/auth";
 import Header from "../components/Header";
 import IncomeSourceEditSheet from "../components/IncomeSourceEditSheet";
+import InviteSheet from "../components/InviteSheet";
 
 type EditingSrc = { id?: string; name: string; amount: number; day: number } | null;
 
@@ -19,6 +20,9 @@ export default function Settings() {
   const mine = useMyMembership();
   const incomeSources = useIncomeSources();
   const me = useMyProfile();
+  const cur = useCurrentLedgerId();
+  const pending = usePendingRequests();
+  const [invite, setInvite] = useState(false);
   const [editingSrc, setEditingSrc] = useState<EditingSrc>(null);
 
   async function saveSource(name: string, amount: number, day: number) {
@@ -82,7 +86,14 @@ export default function Settings() {
         </button>
 
         <div className="bg-white border border-neutral-200 rounded-xl overflow-hidden mb-3">
-          <p className="px-3 py-2.5 text-[11px] text-neutral-500 border-b border-neutral-200">멤버 (이 가계부)</p>
+          <div className="flex items-center justify-between px-3 py-2.5 border-b border-neutral-200">
+            <span className="text-[11px] text-neutral-500">멤버 (이 가계부)</span>
+            {cur && (
+              <button className="text-xs text-[color:var(--accent)] flex items-center gap-1" onClick={() => setInvite(true)}>
+                <i className="ti ti-user-plus text-sm" aria-hidden="true" /> 초대
+              </button>
+            )}
+          </div>
           {members.map((m) => (
             <div key={m.id} className="flex items-center gap-2 px-3 py-2 text-sm border-b border-neutral-100 last:border-0">
               {m.id === mine?.id ? (
@@ -96,12 +107,29 @@ export default function Settings() {
               {m.id === mine?.id && <span className="text-[10px] text-neutral-400">나</span>}
             </div>
           ))}
+          {pending.length > 0 && (
+            <div className="border-t border-neutral-100">
+              <p className="px-3 py-2 text-[11px] text-neutral-500">참여 요청 {pending.length}</p>
+              {pending.map((r) => (
+                <div key={r.id} className="px-3 py-2 border-b border-neutral-100 last:border-0">
+                  <p className="text-sm">{r.nickname} <span className="text-[11px] text-neutral-400">· {r.name ?? ""}</span></p>
+                  <p className="text-[11px] text-neutral-400 mb-1.5">{r.email}</p>
+                  <div className="flex gap-2">
+                    <button onClick={() => approveJoin(r.id!)} className="text-xs text-[color:var(--accent)] border border-[color:var(--accent)] rounded-full px-3 py-1">수락</button>
+                    <button onClick={() => rejectJoin(r.id!)} className="text-xs text-neutral-500 border border-neutral-200 rounded-full px-3 py-1">거절</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <button onClick={signOut} className="w-full flex items-center gap-2 bg-white border border-neutral-200 rounded-xl px-3 py-3 text-sm text-red-500">
           <i className="ti ti-logout text-base" aria-hidden="true" /> 로그아웃
         </button>
       </div>
+
+      {invite && cur && <InviteSheet ledgerId={cur} onClose={() => setInvite(false)} />}
 
       {editingSrc && (
         <IncomeSourceEditSheet
