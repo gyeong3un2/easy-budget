@@ -9,7 +9,7 @@ const PWINPUT = "flex-1 py-3 text-[15px] outline-none bg-transparent min-w-0";
 const PRIMARY = "w-full bg-[color:var(--accent)] disabled:opacity-40 text-white rounded-xl py-3 text-sm font-medium";
 
 export default function Login() {
-  const { signIn, signUp, sendReset, recovery, updatePassword, resendConfirmation } = useAuth();
+  const { signIn, signUp, signOut, sendReset, recovery, updatePassword, resendConfirmation } = useAuth();
   const [mode, setMode] = useState<Mode>("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -109,7 +109,9 @@ export default function Login() {
     if (isSignup) {
       await run(async () => {
         const loggedIn = await signUp(email, pw, name);
-        if (!loggedIn) { setPw(""); setPw2(""); setMode("sent"); }
+        if (loggedIn) await signOut(); // 인증 OFF로 자동 로그인돼도 로그인 화면으로 보냄
+        setPw(""); setPw2(""); setMode("login");
+        setMsg(loggedIn ? "가입됐어요. 로그인해주세요." : "가입됐어요. 인증 메일을 확인한 뒤 로그인해주세요.");
       });
     } else {
       await run(async () => { await signIn(email, pw); });
