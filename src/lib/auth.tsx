@@ -3,15 +3,18 @@ import { Session } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
 import { resetLedgerCache } from "./api";
 
-const SYNTH_DOMAIN = "simple-budget.local";
-const emailFor = (username: string) => `${username.trim().toLowerCase()}@${SYNTH_DOMAIN}`;
+// 이메일 확인/재설정 링크가 돌아올 주소 (로컬 "/", 배포 "/simple-budget/")
+const redirectUrl = `${window.location.origin}${import.meta.env.BASE_URL}`;
 
 type AuthValue = {
   session: Session | null;
   loading: boolean;
-  signIn: (username: string, password: string) => Promise<void>;
-  signUp: (username: string, password: string) => Promise<void>;
+  recovery: boolean; // 재설정 링크로 들어와 새 비밀번호를 정해야 하는 상태
+  signIn: (email: string, password: string) => Promise<void>;
+  signUp: (email: string, password: string) => Promise<boolean>; // true = 즉시 로그인됨(이메일확인 OFF)
   signOut: () => Promise<void>;
+  sendReset: (email: string) => Promise<void>;
+  updatePassword: (password: string) => Promise<void>;
 };
 
 const Ctx = createContext<AuthValue>(null as unknown as AuthValue);
@@ -20,26 +23,35 @@ export const useAuth = () => useContext(Ctx);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const [recovery, setRecovery] = useState(false);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => { setSession(data.session); setLoading(false); });
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+    const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
+      setSession(s);
+      if (event === "PASSWORD_RECOVERY") setRecovery(true);
+    });
     return () => sub.subscription.unsubscribe();
   }, []);
 
-  async function signIn(username: string, password: string) {
-    const { error } = await supabase.auth.signInWithPassword({ email: emailFor(username), password });
-    if (error) throw new Error("아이디 또는 비밀번호가 올바르지 않아요.");
+  async function signIn(email: string, password: string) {
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    if (error) {
+      if (error.message.toLowerCase().includes("not confirmed"))
+        throw new Error("이메일 인증을 먼저 완료해주세요. 메일함을 확인하세요.");
+      throw new Error("이메일 또는 비밀번호가 올바르지 않아요.");
+    }
   }
 
-  async function signUp(username: string, password: string) {
-    const { data, error } = await supabase.auth.signUp({ email: emailFor(username), password });
-    if (error) throw new Error(error.message.includes("registered") ? "이미 있는 아이디예요." : "가입에 실패했어요.");
-    const uid = data.user?.id;
-    if (uid) {
-      const { error: pErr } = await supabase.from("profiles").insert({ id: uid, username: username.trim() });
-      if (pErr) throw new Error("이미 있는 아이디예요.");
+  async function signUp(email: string, password: string): Promise<boolean> {
+    const { data, error } = await supabase.auth.signUp({
+      email: email.trim(), password, options: { emailRedirectTo: redirectUrl },
+    });
+    if (error) {
+      if (error.message.toLowerCase().includes("registered")) throw new Error("이미 가입된 이메일이에요.");
+      throw new Error(error.message);
     }
+    return !!data.session;
   }
 
   async function signOut() {
@@ -48,5 +60,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(null);
   }
 
-  return <Ctx.Provider value={{ session, loading, signIn, signUp, signOut }}>{children}</Ctx.Provider>;
+  async function sendReset(email: string) {
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: redirectUrl });
+    if (error) throw new Error("메일 전송에 실패했어요. 이메일을 확인해주세요.");
+  }
+
+  async function updatePassword(password: string) {
+    const { error } = await supabase.auth.updateUser({ password });
+    if (error) throw new Error("비밀번호 변경에 실패했어요.");
+    setRecovery(false);
+  }
+
+  return (
+    <Ctx.Provider value={{ session, loading, recovery, signIn, signUp, signOut, sendReset, updatePassword }}>
+      {children}
+    </Ctx.Provider>
+  );
 }

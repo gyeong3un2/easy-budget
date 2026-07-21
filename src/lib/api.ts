@@ -50,7 +50,13 @@ export function ensureLedger(): Promise<string> {
   if (!ensuring) ensuring = _ensureLedger();
   return ensuring;
 }
+// 이메일 인증 후 첫 진입 시 profiles 행 보장 (ledgers.ownerId FK 대상)
+async function ensureProfile() {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (user) await supabase.from("profiles").upsert({ id: user.id }, { onConflict: "id" });
+}
 async function _ensureLedger(): Promise<string> {
+  await ensureProfile();
   const ledgers = await listLedgers();
   let id = getCurrentLedgerId();
   if (ledgers.length === 0) {

@@ -12,10 +12,10 @@ import Calendar from "./screens/Calendar";
 import Categories from "./screens/Categories";
 
 export default function App() {
-  const { session, loading } = useAuth();
+  const { session, loading, recovery } = useAuth();
   const [sheetOpen, setSheetOpen] = useState(false);
   if (loading) return <div className="min-h-screen" />;
-  if (!session) return <Login />;
+  if (!session || recovery) return <Login />;
   return (
     <div className="max-w-md mx-auto min-h-screen pb-20">
       <Routes>

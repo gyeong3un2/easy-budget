@@ -1,7 +1,7 @@
 -- profiles: 로그인 계정의 표시 정보
 create table profiles (
   id uuid primary key references auth.users(id) on delete cascade,
-  username text unique not null,
+  username text unique,
   "createdAt" timestamptz not null default now()
 );
 
