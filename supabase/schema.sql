@@ -138,7 +138,7 @@ $$;
 create policy "own profile" on profiles
   for all using (id = auth.uid()) with check (id = auth.uid());
 
-create policy "member ledgers select" on ledgers for select using (is_ledger_member(id));
+create policy "member ledgers select" on ledgers for select using (is_ledger_member(id) or "ownerId" = auth.uid());
 create policy "member ledgers insert" on ledgers for insert with check ("ownerId" = auth.uid());
 create policy "member ledgers update" on ledgers for update using (is_ledger_member(id)) with check (is_ledger_member(id));
 create policy "owner ledgers delete" on ledgers for delete using (is_ledger_owner(id));
