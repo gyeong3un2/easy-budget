@@ -63,22 +63,20 @@ export default function Calendar() {
           <button aria-label="다음 달" onClick={() => move(1)}><i className="ti ti-chevron-right text-neutral-500" aria-hidden="true" /></button>
         </div>
 
-        <div className="px-1 pb-2.5 mb-3 border-b border-neutral-100 tabular-nums">
-          {monthIncome > 0 && (
-            <div className="flex items-center gap-2.5 py-1.5">
-              <div className="w-8 h-8 rounded-lg bg-[color:var(--bg-accent)] flex items-center justify-center">
-                <i className="ti ti-cash text-[color:var(--accent)] text-lg" aria-hidden="true" />
+        <div className="px-1 pb-3.5 mb-3 border-b border-neutral-100 tabular-nums">
+          <div className="flex items-end justify-between gap-2">
+            <div>
+              <p className="text-[12px] text-neutral-400 mb-1">{m}월에 쓴 돈</p>
+              <p className="text-[28px] font-medium text-neutral-900 leading-none tracking-tight">
+                {monthExpense.toLocaleString()}<span className="text-[15px] text-neutral-400 ml-0.5">원</span>
+              </p>
+            </div>
+            {monthIncome > 0 && (
+              <div className="flex items-center gap-1.5 bg-[color:var(--bg-accent)] rounded-full px-2.5 py-1 shrink-0">
+                <span className="w-1.5 h-1.5 rounded-full bg-[color:var(--accent)]" />
+                <span className="text-[12px] text-[color:var(--accent)]">수입 {monthIncome.toLocaleString()}</span>
               </div>
-              <span className="flex-1 text-sm text-neutral-600">{m}월 수입</span>
-              <span className="text-[15px] font-medium text-[color:var(--accent)]">+{monthIncome.toLocaleString()}</span>
-            </div>
-          )}
-          <div className="flex items-center gap-2.5 py-1.5">
-            <div className="w-8 h-8 rounded-lg bg-red-50 flex items-center justify-center">
-              <i className="ti ti-shopping-cart text-red-500 text-lg" aria-hidden="true" />
-            </div>
-            <span className="flex-1 text-sm text-neutral-600">{m}월 지출</span>
-            <span className="text-[15px] font-medium text-red-500">-{monthExpense.toLocaleString()}</span>
+            )}
           </div>
         </div>
 
