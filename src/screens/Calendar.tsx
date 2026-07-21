@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useTransactions, useCategories, useIncomeSources } from "../hooks/useLiveData";
-import { dayTotals } from "../lib/aggregate";
+import { dayTotals, monthlyTotal, monthlyIncomeSum } from "../lib/aggregate";
 import { abbrevKRW } from "../lib/format";
 import QuickAddSheet from "../components/QuickAddSheet";
 import Header from "../components/Header";
@@ -25,6 +25,11 @@ export default function Calendar() {
     const cur = totals[s.day] ?? { expense: 0, income: 0 };
     totals[s.day] = { expense: cur.expense, income: cur.income + s.amount };
   }
+
+  const fixedIncome = incomeSources.reduce((sum, i) => sum + i.amount, 0);
+  const monthIncome = fixedIncome + monthlyIncomeSum(txs, y, m);
+  const monthExpense = monthlyTotal(txs, y, m);
+  const monthBalance = monthIncome - monthExpense;
 
   const firstWeekday = new Date(y, m - 1, 1).getDay();
   const daysInMonth = new Date(y, m, 0).getDate();
@@ -57,6 +62,21 @@ export default function Calendar() {
           <button aria-label="이전 달" onClick={() => move(-1)}><i className="ti ti-chevron-left text-neutral-500" aria-hidden="true" /></button>
           <span className="text-sm font-medium">{y}년 {m}월</span>
           <button aria-label="다음 달" onClick={() => move(1)}><i className="ti ti-chevron-right text-neutral-500" aria-hidden="true" /></button>
+        </div>
+
+        <div className="grid grid-cols-3 bg-white border border-neutral-200 rounded-xl py-3 mb-3 text-center divide-x divide-neutral-100">
+          <div>
+            <p className="text-[11px] text-neutral-400 mb-0.5">수입</p>
+            <p className="text-sm font-medium text-[color:var(--accent)]">+{monthIncome.toLocaleString()}</p>
+          </div>
+          <div>
+            <p className="text-[11px] text-neutral-400 mb-0.5">지출</p>
+            <p className="text-sm font-medium text-red-500">-{monthExpense.toLocaleString()}</p>
+          </div>
+          <div>
+            <p className="text-[11px] text-neutral-400 mb-0.5">남은 돈</p>
+            <p className={`text-sm font-medium ${monthBalance < 0 ? "text-red-500" : "text-neutral-900"}`}>{monthBalance.toLocaleString()}</p>
+          </div>
         </div>
 
         <div onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
