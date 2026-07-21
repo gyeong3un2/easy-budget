@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { parseExpense } from "../lib/parser";
 import { categorize } from "../lib/categorizer";
-import { addTransaction, updateTransaction, getRules, getCurrentLedgerId, listCards, getDefaultCard, listMembers } from "../lib/api";
+import { addTransaction, updateTransaction, getRules, getCurrentLedgerId, listCards, getDefaultCard, listLedgerMembers } from "../lib/api";
+import { supabase } from "../lib/supabase";
 import { useCategories } from "../hooks/useLiveData";
-import { CategoryRule, Card, TxKind, Transaction } from "../types";
+import { CategoryRule, Card, TxKind, Transaction, LedgerMember } from "../types";
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -16,8 +17,8 @@ export default function QuickAddSheet({ onClose, initialDate, editTx }: { onClos
   const [override, setOverride] = useState<string | null>(editTx && editTx.kind !== "income" ? editTx.category : null);
   const [cards, setCards] = useState<Card[]>([]);
   const [cardId, setCardId] = useState<string | undefined>(editTx?.cardId);
-  const [members, setMembers] = useState<{ id?: string; name: string }[]>([]);
-  const [includesMe, setIncludesMe] = useState(editTx?.includesMe ?? true);
+  const [members, setMembers] = useState<LedgerMember[]>([]);
+  const [myMemberId, setMyMemberId] = useState<string | undefined>();
   const [participantIds, setParticipantIds] = useState<string[]>(editTx?.participantMemberIds ?? []);
   const [showDetail, setShowDetail] = useState(!!editTx);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -28,7 +29,13 @@ export default function QuickAddSheet({ onClose, initialDate, editTx }: { onClos
       getRules(lid).then(setRules);
       listCards(lid).then(setCards);
       if (!editTx) getDefaultCard(lid).then((c) => setCardId(c?.id));
-      listMembers(lid).then(setMembers);
+      listLedgerMembers(lid).then(async (ms) => {
+        setMembers(ms);
+        const { data: { user } } = await supabase.auth.getUser();
+        const me = ms.find((m) => m.userId === user?.id);
+        setMyMemberId(me?.id);
+        if (!editTx && me) setParticipantIds([me.id!]);
+      });
     }
     inputRef.current?.focus();
   }, []);
@@ -41,7 +48,7 @@ export default function QuickAddSheet({ onClose, initialDate, editTx }: { onClos
   // 접힌 '상세'에 현재 선택값 요약을 보여줘 뭘 골랐는지 모른 채 저장하는 걸 방지
   const dateLabel = date === today() ? "오늘" : date.slice(5).replace("-", "/");
   const cardName = cards.find((c) => c.id === cardId)?.name;
-  const whoLabel = [includesMe ? "나" : null, ...participantIds.map((id) => members.find((m) => m.id === id)?.name)].filter(Boolean).join("·");
+  const whoLabel = participantIds.map((id) => members.find((m) => m.id === id)?.nickname).filter(Boolean).join("·");
   const detailSummary = (isIncome
     ? [dateLabel]
     : [dateLabel, cards.length ? (cardName ?? "카드 없음") : null, whoLabel || "참여자 없음"]
@@ -59,7 +66,7 @@ export default function QuickAddSheet({ onClose, initialDate, editTx }: { onClos
       category: isIncome ? "수입" : category,
       rawText: text,
       date,
-      includesMe: isIncome ? true : includesMe,
+      createdBy: editTx ? editTx.createdBy : myMemberId,
       participantMemberIds: isIncome ? [] : participantIds,
       cardId: isIncome ? undefined : cardId,
       settlement: !isIncome && cards.find((c) => c.id === cardId)?.type === "credit" ? (editTx?.settlement ?? "pending") : undefined,
@@ -130,13 +137,12 @@ export default function QuickAddSheet({ onClose, initialDate, editTx }: { onClos
             )}
             {!isIncome && (
               <div className="flex gap-1.5 justify-center flex-wrap">
-                <button onClick={() => setIncludesMe((v) => !v)}
-                  className={`text-xs rounded-full px-2.5 py-1 border ${includesMe ? "bg-[color:var(--bg-accent)] border-[color:var(--accent)] text-[color:var(--accent)]" : "border-neutral-200 text-neutral-600"}`}>나</button>
                 {members.map((mm) => {
                   const on = participantIds.includes(mm.id!);
+                  const isMe = mm.id === myMemberId;
                   return (
                     <button key={mm.id} onClick={() => setParticipantIds((ids) => on ? ids.filter((x) => x !== mm.id) : [...ids, mm.id!])}
-                      className={`text-xs rounded-full px-2.5 py-1 border ${on ? "bg-[color:var(--bg-accent)] border-[color:var(--accent)] text-[color:var(--accent)]" : "border-neutral-200 text-neutral-600"}`}>{mm.name}</button>
+                      className={`text-xs rounded-full px-2.5 py-1 border ${on ? "bg-[color:var(--bg-accent)] border-[color:var(--accent)] text-[color:var(--accent)]" : "border-neutral-200 text-neutral-600"}`}>{isMe ? "나" : mm.nickname}</button>
                   );
                 })}
               </div>

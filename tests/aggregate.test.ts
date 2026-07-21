@@ -3,7 +3,7 @@ import { monthlyTotal, topCategories, incomeRatio, monthlyIncomeSum, dayTotals }
 import { Transaction } from "../src/types";
 
 const tx = (date: string, amount: number, category: string): Transaction => ({
-  ledgerId: "1", amount, category, date, description: "", rawText: "", includesMe: true, participantMemberIds: [],
+  ledgerId: "1", amount, category, date, description: "", rawText: "", participantMemberIds: [],
 });
 
 const data: Transaction[] = [

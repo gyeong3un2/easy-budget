@@ -14,7 +14,6 @@ export interface Transaction {
   createdAt?: string;    // DB 기본값(now())
   cardId?: string;
   createdBy?: string;              // 입력자 (ledger_members id)
-  includesMe: boolean;             // (레거시) 내가 참여했는지 — Task 6에서 제거
   participantMemberIds: string[];  // 함께한 멤버 id들 (ledger_members id)
   settlement?: Settlement; // 신용카드일 때만 의미
 }
@@ -60,13 +59,6 @@ export interface Card {
   paymentDay: number;      // 1-31 (신용)
   cycleStartDay: number;   // 1-31 (신용)
   paymentMonthOffset: number; // 창 종료월 + N 의 결제일 (신용, 보통 1)
-}
-
-// (레거시) 이름-only 구성원 — Task 6에서 제거
-export interface Member {
-  id?: string;
-  ledgerId: string;
-  name: string;
 }
 
 export interface Profile {

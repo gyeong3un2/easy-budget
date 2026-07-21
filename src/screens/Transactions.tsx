@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useTransactions, useMembers, useCategories } from "../hooks/useLiveData";
+import { useTransactions, useMembers, useMyMembership, useCategories } from "../hooks/useLiveData";
 import { deleteTransaction } from "../lib/api";
 import { Transaction } from "../types";
 import QuickAddSheet from "../components/QuickAddSheet";
@@ -10,6 +10,7 @@ export default function Transactions() {
   const nav = useNavigate();
   const txs = useTransactions();
   const members = useMembers();
+  const mine = useMyMembership();
   const categories = useCategories();
   const [q, setQ] = useState("");
   const [editTx, setEditTx] = useState<Transaction | null>(null);
@@ -18,19 +19,12 @@ export default function Transactions() {
   const filtered = txs.filter((t) => {
     const textOk = t.description.includes(q) || t.category.includes(q);
     let payerOk = true;
-    if (payerFilter === "me") payerOk = t.includesMe;
-    else if (payerFilter.startsWith("member:")) payerOk = (t.participantMemberIds ?? []).includes(payerFilter.slice(7));
+    if (payerFilter.startsWith("member:")) payerOk = (t.participantMemberIds ?? []).includes(payerFilter.slice(7));
     return textOk && payerOk;
   });
-  const participantsLabel = (t: typeof txs[number]) => {
-    const names: string[] = [];
-    if (t.includesMe) names.push("나");
-    for (const id of t.participantMemberIds ?? []) {
-      const m = members.find((mm) => mm.id === id);
-      if (m) names.push(m.nickname);
-    }
-    return names.join("·") || "-";
-  };
+  const nick = (id: string) => members.find((m) => m.id === id)?.nickname ?? "(나간 멤버)";
+  const participantsLabel = (t: typeof txs[number]) =>
+    (t.participantMemberIds ?? []).map(nick).join("·") || "-";
   const grouped = filtered.reduce<Record<string, typeof txs>>((acc, t) => {
     (acc[t.date] ??= []).push(t);
     return acc;
@@ -48,7 +42,7 @@ export default function Transactions() {
       </div>
 
       <div className="flex gap-1.5 flex-wrap mb-2">
-        {([["all", "전체"], ["me", "나"], ...members.map((mm) => [`member:${mm.id}`, mm.nickname] as [string, string])] as [string, string][]).map(([v, label]) => (
+        {([["all", "전체"], ...members.map((mm) => [`member:${mm.id}`, mm.id === mine?.id ? "나" : mm.nickname] as [string, string])] as [string, string][]).map(([v, label]) => (
           <button key={v} onClick={() => setPayerFilter(v)}
             className={`text-xs rounded-full px-2.5 py-1 border ${payerFilter === v ? "bg-[color:var(--bg-accent)] border-[color:var(--accent)] text-[color:var(--accent)]" : "border-neutral-200 text-neutral-500"}`}>{label}</button>
         ))}
@@ -64,7 +58,7 @@ export default function Transactions() {
               </div>
               <button className="flex-1 text-left" onClick={() => setEditTx(t)}>
                 <p className="text-sm">{t.description || "(내용 없음)"} <span className="text-[10px] text-neutral-400">· {participantsLabel(t)}</span></p>
-                <span className="text-[11px] text-neutral-500">{t.category}</span>
+                <span className="text-[11px] text-neutral-500">{t.category}{t.createdBy && <span className="text-neutral-400"> · 입력 {nick(t.createdBy)}</span>}</span>
               </button>
               <span className={`text-sm font-medium ${t.kind === "income" ? "text-[color:var(--accent)]" : ""}`}>
                 {t.kind === "income" ? "+" : "-"}{t.amount.toLocaleString()}

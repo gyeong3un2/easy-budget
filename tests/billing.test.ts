@@ -13,7 +13,7 @@ const check: Card = {
 
 const tx = (date: string, amount: number, settlement?: "pending" | "paid" | "prefunded"): Transaction => ({
   ledgerId: "1", amount, date, description: "", rawText: "",
-  category: "기타", cardId: "1", includesMe: true, participantMemberIds: [], settlement,
+  category: "기타", cardId: "1", participantMemberIds: [], settlement,
 });
 
 describe("cardBill", () => {

@@ -1,5 +1,5 @@
 import { supabase } from "./supabase";
-import { Transaction, CategoryRule, Ledger, Card, Member, LedgerMember, JoinRequest, Category, IncomeSource } from "../types";
+import { Transaction, CategoryRule, Ledger, Card, LedgerMember, JoinRequest, Category, IncomeSource } from "../types";
 import { DEFAULT_RULES, DEFAULT_CATEGORIES, DEFAULT_LEDGER_NAME } from "./defaults";
 
 const CUR_KEY = "sb.currentLedgerId";
@@ -165,12 +165,6 @@ export async function updateCard(id: string, ledgerId: string, patch: Partial<Ca
 }
 export async function deleteCard(id: string) {
   await supabase.from("cards").delete().eq("id", id); touch();
-}
-
-// --- (레거시) 이름-only members — QuickAddSheet가 아직 참조, Task 6에서 제거 ---
-export async function listMembers(ledgerId: string): Promise<Member[]> {
-  const { data } = await supabase.from("members").select("*").eq("ledgerId", ledgerId);
-  return data ?? [];
 }
 
 // --- ledger members (계정 멤버) ---
