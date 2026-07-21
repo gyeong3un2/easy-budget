@@ -42,7 +42,17 @@ export default function Login() {
           <input className={PWINPUT} type={pwType} value={pw} onChange={(e) => setPw(e.target.value)} placeholder="새 비밀번호 (8자 이상)" />
           {eye}
         </div>
-        <input className={`${INPUT} mb-3`} type={pwType} value={pw2} onChange={(e) => setPw2(e.target.value)} placeholder="새 비밀번호 확인" />
+        <div className={`${PWWRAP} mb-1.5`}>
+          <input className={PWINPUT} type={pwType} value={pw2} onChange={(e) => setPw2(e.target.value)} placeholder="새 비밀번호 확인" />
+          {pw2.length > 0 && (
+            <i className={`ti ti-${pw === pw2 ? "check" : "x"} text-lg pl-2 ${pw === pw2 ? "text-green-600" : "text-red-400"}`} aria-hidden="true" />
+          )}
+        </div>
+        {pw2.length > 0 && (
+          <p className={`text-[11px] mb-3 ${pw === pw2 ? "text-green-600" : "text-red-500"}`}>
+            {pw === pw2 ? "비밀번호가 일치해요" : "비밀번호가 일치하지 않아요"}
+          </p>
+        )}
         {err && <p className="text-xs text-red-500 mb-2">{err}</p>}
         {msg && <p className="text-xs text-green-600 mb-2">{msg}</p>}
         <button className={PRIMARY} disabled={!ok || busy} onClick={() => run(async () => { await updatePassword(pw); })}>
@@ -100,7 +110,18 @@ export default function Login() {
 
       {isSignup ? (
         <>
-          <input className={`${INPUT} mb-3`} type={pwType} value={pw2} onChange={(e) => setPw2(e.target.value)} placeholder="비밀번호 확인" />
+          <div className={`${PWWRAP} mb-1.5`}>
+            <input className={PWINPUT} type={pwType} value={pw2} onChange={(e) => setPw2(e.target.value)} placeholder="비밀번호 확인" />
+            {pw2.length > 0 && (
+              <i className={`ti ti-${pw === pw2 ? "check" : "x"} text-lg pl-2 ${pw === pw2 ? "text-green-600" : "text-red-400"}`} aria-hidden="true" />
+            )}
+          </div>
+          {pw2.length > 0 && (
+            <p className={`text-[11px] mb-3 ${pw === pw2 ? "text-green-600" : "text-red-500"}`}>
+              {pw === pw2 ? "비밀번호가 일치해요" : "비밀번호가 일치하지 않아요"}
+            </p>
+          )}
+          {pw2.length === 0 && <div className="mb-3" />}
           <div className="flex gap-1.5 bg-[#fef6e7] rounded-xl px-3 py-2.5 mb-4">
             <i className="ti ti-alert-triangle text-[#854f0b] text-[15px] shrink-0 mt-0.5" aria-hidden="true" />
             <span className="text-[11px] text-[#854f0b] leading-relaxed">다른 사이트에 쓰는 비밀번호는 재사용하지 마세요.</span>
