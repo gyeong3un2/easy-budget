@@ -5,6 +5,7 @@ import {
   getSettings, listLedgers, getCurrentLedgerId,
   addTransaction, listTransactions,
   listCategories, renameCategory, deleteCategory, updateCategory,
+  listIncomeSources, addIncomeSource, updateIncomeSource, deleteIncomeSource,
 } from "../src/lib/db";
 import { DEFAULT_RULES } from "../src/lib/defaults";
 
@@ -88,6 +89,26 @@ describe("db", () => {
     expect(after.name).toBe("이동");
     expect(after.icon).toBe("car");
     expect((await listTransactions(lid))[0].category).toBe("이동");
+  });
+
+  it("incomeSources: 추가·수정·삭제, ledger 스코프", async () => {
+    const lid = (await getCurrentLedgerId())!;
+    const id = await addIncomeSource(lid, "월급", 3000000, 25);
+    await addIncomeSource(lid, "부업", 500000, 10);
+    let sources = await listIncomeSources(lid);
+    expect(sources).toHaveLength(2);
+    expect(sources.reduce((s, i) => s + i.amount, 0)).toBe(3500000);
+
+    await updateIncomeSource(id, { amount: 3200000 });
+    expect((await listIncomeSources(lid)).find((s) => s.id === id)!.amount).toBe(3200000);
+
+    await deleteIncomeSource(id);
+    sources = await listIncomeSources(lid);
+    expect(sources).toHaveLength(1);
+    expect(sources[0].name).toBe("부업");
+
+    // 다른 ledger에는 안 보임
+    expect(await listIncomeSources(lid + 999)).toHaveLength(0);
   });
 
   it("deleteCategory: 지출은 기타로, 규칙은 삭제", async () => {

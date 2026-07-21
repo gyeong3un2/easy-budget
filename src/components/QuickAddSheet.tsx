@@ -19,6 +19,7 @@ export default function QuickAddSheet({ onClose, initialDate, editTx }: { onClos
   const [members, setMembers] = useState<{ id?: number; name: string }[]>([]);
   const [includesMe, setIncludesMe] = useState(editTx?.includesMe ?? true);
   const [participantIds, setParticipantIds] = useState<number[]>(editTx?.participantMemberIds ?? []);
+  const [showDetail, setShowDetail] = useState(!!editTx);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -70,58 +71,67 @@ export default function QuickAddSheet({ onClose, initialDate, editTx }: { onClos
       <div className="w-full max-w-md mx-auto bg-white rounded-t-2xl p-4 pb-6" onClick={(e) => e.stopPropagation()}>
         <div className="w-9 h-1 bg-neutral-300 rounded-full mx-auto mb-3.5" />
 
-        <div className="flex gap-1 bg-neutral-100 rounded-full p-1 mb-3">
+        <div className="flex gap-1 bg-neutral-100 rounded-full p-1 mb-2.5">
           <button className={tab(!isIncome, "text-red-500")} onClick={() => setKind("expense")}>지출</button>
           <button className={tab(isIncome, "text-[color:var(--accent)]")} onClick={() => setKind("income")}>수입</button>
         </div>
 
-        <div className="flex items-center justify-between px-3.5 py-2.5 bg-white border border-neutral-200 rounded-xl mb-3 text-sm">
-          <span className="text-neutral-500">날짜</span>
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="text-right outline-none" />
-        </div>
-
-        <input ref={inputRef} value={text} onChange={(e) => { setText(e.target.value); setOverride(null); }}
-          placeholder={isIncome ? "급여 300만" : "스벅 5천"}
-          className="w-full px-3.5 py-3 border border-[color:var(--accent)] rounded-xl text-[15px] outline-none mb-3.5" />
-
-        <div className="text-center mb-3.5">
-          <p className="text-[11px] text-neutral-400">인식된 금액</p>
-          <p className="text-3xl font-medium">{(parsed.amount ?? 0).toLocaleString()}<span className="text-base text-neutral-500">원</span></p>
+        <div className="flex items-center gap-2 mb-2.5">
+          <input ref={inputRef} value={text} onChange={(e) => { setText(e.target.value); setOverride(null); }}
+            placeholder={isIncome ? "급여 300만" : "스벅 5천"}
+            className="flex-1 min-w-0 px-3.5 py-2.5 border border-[color:var(--accent)] rounded-xl text-[15px] outline-none" />
+          <div className="text-right leading-none">
+            <span className="text-xl font-medium">{(parsed.amount ?? 0).toLocaleString()}</span>
+            <span className="text-xs text-neutral-500">원</span>
+          </div>
         </div>
 
         {!isIncome && (
-          <>
-            <div className="flex gap-2 justify-center flex-wrap mb-4">
-              {categories.map((c) => (
-                <button key={c.id} onClick={() => setOverride(c.name)}
-                  className={`text-xs rounded-full px-3 py-1.5 border ${category === c.name ? "bg-[color:var(--bg-accent)] border-[color:var(--accent)] text-[color:var(--accent)]" : "border-neutral-200 text-neutral-600"}`}>
-                  {c.name}
-                </button>
-              ))}
+          <div className="flex gap-1.5 justify-center flex-wrap mb-2.5">
+            {categories.map((c) => (
+              <button key={c.id} onClick={() => setOverride(c.name)}
+                className={`text-xs rounded-full px-2.5 py-1 border ${category === c.name ? "bg-[color:var(--bg-accent)] border-[color:var(--accent)] text-[color:var(--accent)]" : "border-neutral-200 text-neutral-600"}`}>
+                {c.name}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <button onClick={() => setShowDetail((v) => !v)}
+          className="w-full flex items-center justify-center gap-1 text-xs text-neutral-400 py-1.5 mb-1">
+          상세 <i className={`ti ti-chevron-${showDetail ? "up" : "down"} text-sm`} aria-hidden="true" />
+        </button>
+
+        {showDetail && (
+          <div className="mb-2">
+            <div className="flex items-center justify-between px-3.5 py-2 bg-white border border-neutral-200 rounded-xl mb-2 text-sm">
+              <span className="text-neutral-500">날짜</span>
+              <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="text-right outline-none" />
             </div>
-            {cards.length > 0 && (
-              <div className="flex gap-2 justify-center flex-wrap mb-4">
+            {!isIncome && cards.length > 0 && (
+              <div className="flex gap-1.5 justify-center flex-wrap mb-2">
                 {cards.map((c) => (
                   <button key={c.id} onClick={() => setCardId(c.id)}
-                    className={`text-xs rounded-full px-3 py-1.5 border flex items-center gap-1 ${cardId === c.id ? "bg-[color:var(--bg-accent)] border-[color:var(--accent)] text-[color:var(--accent)]" : "border-neutral-200 text-neutral-600"}`}>
+                    className={`text-xs rounded-full px-2.5 py-1 border flex items-center gap-1 ${cardId === c.id ? "bg-[color:var(--bg-accent)] border-[color:var(--accent)] text-[color:var(--accent)]" : "border-neutral-200 text-neutral-600"}`}>
                     <i className="ti ti-credit-card text-sm" aria-hidden="true" />{c.name}
                   </button>
                 ))}
               </div>
             )}
-            <div className="flex gap-2 justify-center flex-wrap mb-1">
-              <button onClick={() => setIncludesMe((v) => !v)}
-                className={`text-xs rounded-full px-3 py-1.5 border ${includesMe ? "bg-[color:var(--bg-accent)] border-[color:var(--accent)] text-[color:var(--accent)]" : "border-neutral-200 text-neutral-600"}`}>나</button>
-              {members.map((mm) => {
-                const on = participantIds.includes(mm.id!);
-                return (
-                  <button key={mm.id} onClick={() => setParticipantIds((ids) => on ? ids.filter((x) => x !== mm.id) : [...ids, mm.id!])}
-                    className={`text-xs rounded-full px-3 py-1.5 border ${on ? "bg-[color:var(--bg-accent)] border-[color:var(--accent)] text-[color:var(--accent)]" : "border-neutral-200 text-neutral-600"}`}>{mm.name}</button>
-                );
-              })}
-            </div>
-            {members.length > 0 && <p className="text-[10px] text-neutral-400 text-center mb-3">함께 쓴 사람을 모두 선택</p>}
-          </>
+            {!isIncome && (
+              <div className="flex gap-1.5 justify-center flex-wrap">
+                <button onClick={() => setIncludesMe((v) => !v)}
+                  className={`text-xs rounded-full px-2.5 py-1 border ${includesMe ? "bg-[color:var(--bg-accent)] border-[color:var(--accent)] text-[color:var(--accent)]" : "border-neutral-200 text-neutral-600"}`}>나</button>
+                {members.map((mm) => {
+                  const on = participantIds.includes(mm.id!);
+                  return (
+                    <button key={mm.id} onClick={() => setParticipantIds((ids) => on ? ids.filter((x) => x !== mm.id) : [...ids, mm.id!])}
+                      className={`text-xs rounded-full px-2.5 py-1 border ${on ? "bg-[color:var(--bg-accent)] border-[color:var(--accent)] text-[color:var(--accent)]" : "border-neutral-200 text-neutral-600"}`}>{mm.name}</button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         )}
 
         <button onClick={save} disabled={!parsed.amount}

@@ -1,19 +1,22 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useTransactions, useCurrentLedger, useCategories } from "../hooks/useLiveData";
+import { useTransactions, useCurrentLedger, useCategories, useIncomeSources } from "../hooks/useLiveData";
 import { monthlyTotal, topCategories, incomeRatio, monthlyIncomeSum } from "../lib/aggregate";
 import LedgerSwitcher from "../components/LedgerSwitcher";
+import Header from "../components/Header";
 
 export default function Home() {
   const nav = useNavigate();
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const txs = useTransactions();
   const ledger = useCurrentLedger();
+  const incomeSources = useIncomeSources();
   const now = new Date();
   const y = now.getFullYear();
   const m = now.getMonth() + 1;
 
-  const income = (ledger?.monthlyIncome ?? 0) + monthlyIncomeSum(txs, y, m);
+  const fixedIncome = incomeSources.reduce((s, i) => s + i.amount, 0);
+  const income = fixedIncome + monthlyIncomeSum(txs, y, m);
   const spent = monthlyTotal(txs, y, m);
   const prev = monthlyTotal(txs, m === 1 ? y - 1 : y, m === 1 ? 12 : m - 1);
   const pct = prev > 0 ? Math.round(((spent - prev) / prev) * 100) : 0;
@@ -23,19 +26,18 @@ export default function Home() {
   const iconOf = (name: string) => categories.find((c) => c.name === name)?.icon ?? "dots";
 
   return (
-    <div className="p-4">
-      {switcherOpen && <LedgerSwitcher onClose={() => setSwitcherOpen(false)} />}
+    <>
+      <Header
+        left={
+          <button className="flex items-center gap-1 text-[15px] font-medium" onClick={() => setSwitcherOpen(true)}>
+            {ledger?.name ?? "가계부"} · {m}월 <i className="ti ti-chevron-down text-base text-neutral-400" aria-hidden="true" />
+          </button>
+        }
+      />
+      <div className="p-4">
+        {switcherOpen && <LedgerSwitcher onClose={() => setSwitcherOpen(false)} />}
 
-      <div className="flex items-center justify-between mb-3">
-        <button className="flex items-center gap-1 text-[15px] font-medium" onClick={() => setSwitcherOpen(true)}>
-          {ledger?.name ?? "가계부"} · {m}월 <i className="ti ti-chevron-down text-base text-neutral-400" aria-hidden="true" />
-        </button>
-        <button aria-label="카드" onClick={() => nav("/cards")}>
-          <i className="ti ti-credit-card text-xl text-neutral-400" aria-hidden="true" />
-        </button>
-      </div>
-
-      <div className="bg-white border border-neutral-200 rounded-xl p-5 text-center">
+        <div className="bg-white border border-neutral-200 rounded-xl p-5 text-center">
         <p className="text-[13px] text-neutral-500">이번 달 쓴 돈</p>
         <p className="text-3xl font-medium tracking-tight">{spent.toLocaleString()}<span className="text-lg text-neutral-500">원</span></p>
         {prev > 0 && (
@@ -69,6 +71,13 @@ export default function Home() {
           </div>
         ))}
       </div>
-    </div>
+
+        <button onClick={() => nav("/history")}
+          className="w-full flex items-center justify-between bg-white border border-neutral-200 rounded-xl px-4 py-3.5 text-sm mt-3">
+          <span>전체 내역 보기</span>
+          <i className="ti ti-chevron-right text-neutral-400" aria-hidden="true" />
+        </button>
+      </div>
+    </>
   );
 }

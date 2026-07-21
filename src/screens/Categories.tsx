@@ -4,6 +4,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db, addCategory, updateCategory, deleteCategory, countTxByCategory, addUserRule, deleteRule } from "../lib/db";
 import { useCategories } from "../hooks/useLiveData";
 import CategoryEditSheet, { ICON_CHOICES } from "../components/CategoryEditSheet";
+import Header from "../components/Header";
 
 type Editing = { id?: number; name: string; icon: string } | null;
 
@@ -28,12 +29,9 @@ export default function Categories() {
   }
 
   return (
-    <div className="p-4">
-      <div className="flex items-center gap-2 mb-3">
-        <button aria-label="뒤로" onClick={() => nav(-1)}><i className="ti ti-arrow-left text-neutral-500" aria-hidden="true" /></button>
-        <span className="text-[15px] font-medium">카테고리 · 자동분류 관리</span>
-      </div>
-
+    <>
+      <Header title="카테고리 · 자동분류" onBack={() => nav(-1)} />
+      <div className="p-4">
       <div className="bg-white border border-neutral-200 rounded-xl overflow-hidden mb-4">
         <div className="flex items-center justify-between px-3 py-2.5 border-b border-neutral-200">
           <span className="text-[11px] text-neutral-500">카테고리</span>
@@ -100,6 +98,7 @@ export default function Categories() {
           }}
         />
       )}
-    </div>
+      </div>
+    </>
   );
 }

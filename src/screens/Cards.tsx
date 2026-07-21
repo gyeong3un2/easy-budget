@@ -3,8 +3,9 @@ import { useCards, useTransactions } from "../hooks/useLiveData";
 import { updateTransaction, addCard, updateCard, deleteCard, getCurrentLedgerId } from "../lib/db";
 import { cardBill } from "../lib/billing";
 import { Settlement } from "../types";
+import Header from "../components/Header";
 
-const NEXT: Record<Settlement, Settlement> = { pending: "prefunded", prefunded: "paid", paid: "pending" };
+const SETTLEMENTS: Settlement[] = ["pending", "prefunded", "paid"];
 const LABEL: Record<Settlement, string> = { pending: "미정", prefunded: "선입금", paid: "바로결제" };
 
 export default function Cards() {
@@ -22,17 +23,17 @@ export default function Cards() {
   }
 
   return (
-    <div className="p-4">
-      <div className="flex items-center justify-between mb-3">
-        <div className="flex items-center gap-2">
-          <button aria-label="뒤로" onClick={() => nav(-1)}><i className="ti ti-arrow-left text-neutral-500" aria-hidden="true" /></button>
-          <span className="text-[15px] font-medium">카드</span>
-        </div>
-        <button className="text-xs text-[color:var(--accent)] flex items-center gap-1" onClick={add}>
-          <i className="ti ti-plus text-sm" aria-hidden="true" /> 카드 추가
-        </button>
-      </div>
-
+    <>
+      <Header
+        title="카드"
+        onBack={() => nav(-1)}
+        right={
+          <button className="text-xs text-[color:var(--accent)] flex items-center gap-1" onClick={add}>
+            <i className="ti ti-plus text-sm" aria-hidden="true" /> 카드 추가
+          </button>
+        }
+      />
+      <div className="p-4">
       {cards.length === 0 && <p className="text-sm text-neutral-400 mt-4">위 "카드 추가"로 카드를 등록해보세요.</p>}
 
       {cards.map((c) => {
@@ -78,19 +79,29 @@ export default function Cards() {
 
       {cards.some((c) => c.type === "credit") && (
         <div className="bg-white border border-neutral-200 rounded-xl p-4 mt-1">
-          <p className="text-[13px] text-neutral-500 mb-2">신용카드 지출 정산 (탭해서 상태 변경)</p>
+          <p className="text-[13px] text-neutral-500 mb-3">신용카드 지출 정산</p>
           {txs.filter((t) => t.cardId && cards.find((c) => c.id === t.cardId)?.type === "credit").map((t) => (
-            <div key={t.id} className="flex items-center gap-2 py-1.5 text-xs">
-              <span className="flex-1">{t.date.slice(5)} {t.description || t.category}</span>
-              <span className="text-neutral-500">{t.amount.toLocaleString()}</span>
-              <button className="rounded-full px-2 py-1 bg-neutral-100"
-                onClick={() => updateTransaction(t.id!, { settlement: NEXT[t.settlement ?? "pending"] })}>
-                {LABEL[t.settlement ?? "pending"]}
-              </button>
+            <div key={t.id} className="py-2 border-b border-neutral-100 last:border-0">
+              <div className="flex items-center gap-2 text-xs mb-1.5">
+                <span className="flex-1">{t.date.slice(5)} {t.description || t.category}</span>
+                <span className="text-neutral-500 font-medium">{t.amount.toLocaleString()}</span>
+              </div>
+              <div className="flex gap-1 bg-neutral-100 rounded-full p-0.5">
+                {SETTLEMENTS.map((s) => {
+                  const on = (t.settlement ?? "pending") === s;
+                  return (
+                    <button key={s} onClick={() => updateTransaction(t.id!, { settlement: s })}
+                      className={`flex-1 text-[11px] py-1 rounded-full ${on ? "bg-white font-medium text-[color:var(--accent)]" : "text-neutral-400"}`}>
+                      {LABEL[s]}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           ))}
         </div>
       )}
-    </div>
+      </div>
+    </>
   );
 }

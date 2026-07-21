@@ -1,10 +1,13 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useTransactions, useMembers, useCategories } from "../hooks/useLiveData";
 import { deleteTransaction } from "../lib/db";
 import { Transaction } from "../types";
 import QuickAddSheet from "../components/QuickAddSheet";
+import Header from "../components/Header";
 
 export default function Transactions() {
+  const nav = useNavigate();
   const txs = useTransactions();
   const members = useMembers();
   const categories = useCategories();
@@ -35,8 +38,9 @@ export default function Transactions() {
   const iconOf = (n: string) => categories.find((c) => c.name === n)?.icon ?? "dots";
 
   return (
-    <div className="p-4">
-      <p className="text-[15px] font-medium mb-3">전체 내역</p>
+    <>
+      <Header title="전체 내역" onBack={() => nav("/")} />
+      <div className="p-4">
       <div className="flex items-center gap-1.5 px-3 py-2 bg-white border border-neutral-200 rounded-full mb-3">
         <i className="ti ti-search text-neutral-400" aria-hidden="true" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="검색"
@@ -78,6 +82,7 @@ export default function Transactions() {
       {filtered.length === 0 && <p className="text-sm text-neutral-400 mt-6 text-center">내역이 없어요.</p>}
 
       {editTx && <QuickAddSheet editTx={editTx} onClose={() => setEditTx(null)} />}
-    </div>
+      </div>
+    </>
   );
 }

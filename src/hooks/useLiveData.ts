@@ -36,3 +36,9 @@ export function useMembers() {
     return lid != null ? db.members.where("ledgerId").equals(lid).toArray() : [];
   }, []) ?? [];
 }
+export function useIncomeSources() {
+  return useLiveQuery(async () => {
+    const lid = (await db.settings.get(1))?.currentLedgerId;
+    return lid != null ? db.incomeSources.where("ledgerId").equals(lid).toArray() : [];
+  }, []) ?? [];
+}

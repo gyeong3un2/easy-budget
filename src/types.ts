@@ -40,9 +40,17 @@ export interface Category {
 export interface Ledger {
   id?: number;
   name: string;
-  monthlyIncome: number;      // 고정 수입 (0이면 없음)
-  fixedIncomeDay?: number;    // 고정 수입 지정일 (기본 25)
+  monthlyIncome: number;      // (레거시) 단일 고정 수입 — v7부터 incomeSources로 이전
+  fixedIncomeDay?: number;    // (레거시) 고정 수입 지정일
   createdAt: number;
+}
+
+export interface IncomeSource {
+  id?: number;
+  ledgerId: number;
+  name: string;    // 예: 월급, 부업
+  amount: number;
+  day: number;     // 입금일 1-31
 }
 
 export interface Card {
