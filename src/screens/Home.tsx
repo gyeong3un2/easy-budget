@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTransactions, useCurrentLedger, useCategories, useIncomeSources, useCards } from "../hooks/useLiveData";
 import { monthlyTotal, topCategories, incomeRatio, monthlyIncomeSum } from "../lib/aggregate";
+import { upcomingCardAlerts } from "../lib/billing";
 import LedgerSwitcher from "../components/LedgerSwitcher";
 import QuickAddSheet from "../components/QuickAddSheet";
 import Header from "../components/Header";
@@ -30,6 +31,7 @@ export default function Home() {
   const iconOf = (name: string) => categories.find((c) => c.name === name)?.icon ?? "dots";
   const cards = useCards();
   const cardName = (id?: string) => cards.find((c) => c.id === id)?.name;
+  const alerts = upcomingCardAlerts(cards, txs, now);
 
   return (
     <>
@@ -43,6 +45,20 @@ export default function Home() {
       />
       <div className="p-4">
         {switcherOpen && <LedgerSwitcher onClose={() => setSwitcherOpen(false)} />}
+
+        {alerts.map((a) => (
+          <button key={a.card.id} onClick={() => nav("/cards")}
+            className="w-full flex items-start gap-2.5 text-left bg-amber-50 border border-amber-200 rounded-xl p-3 mb-3">
+            <i className="ti ti-bell-ringing text-amber-600 text-lg mt-0.5" aria-hidden="true" />
+            <div className="flex-1 min-w-0">
+              <p className="text-[13px] font-medium text-amber-800">{a.card.name} 결제일 {a.daysLeft === 0 ? "오늘" : `D-${a.daysLeft}`} ({a.bill.nextPaymentDate?.slice(5)})</p>
+              <p className="text-[12px] text-amber-700 leading-relaxed">
+                {a.card.bankAccount ? `${a.card.bankAccount}에 ` : "통장에 "}<span className="font-medium">{a.bill.needToDeposit.toLocaleString()}원</span> 더 필요. 넣었으면 "넣어둠"으로 바꾸세요.
+              </p>
+            </div>
+            <i className="ti ti-chevron-right text-amber-400 mt-0.5" aria-hidden="true" />
+          </button>
+        ))}
 
         {isEmpty ? (
           <div className="text-center pt-16 pb-10">
