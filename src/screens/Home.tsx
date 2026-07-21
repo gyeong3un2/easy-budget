@@ -34,7 +34,7 @@ export default function Home() {
       <Header
         left={
           <button className="flex items-center gap-1 text-[15px] font-medium" onClick={() => setSwitcherOpen(true)}>
-            {ledger?.name ?? "가계부"} · {m}월 <i className="ti ti-chevron-down text-base text-neutral-400" aria-hidden="true" />
+            {ledger?.icon ?? "📒"} {ledger?.name ?? "가계부"} · {m}월 <i className="ti ti-chevron-down text-base text-neutral-400" aria-hidden="true" />
           </button>
         }
       />
