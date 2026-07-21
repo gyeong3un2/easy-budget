@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { getCurrentLedgerId, setCurrentLedger, getLedger, ensureLedger, getMyProfile } from "../lib/api";
-import { Ledger, Transaction, Card, Category, LedgerMember, JoinRequest, IncomeSource } from "../types";
+import { Ledger, Transaction, Card, Category, LedgerMember, JoinRequest, IncomeSource, LedgerRole } from "../types";
+
+export type LedgerMeta = { count: number; myRole?: LedgerRole; myNickname?: string; pending: number };
 
 // App 게이팅용: 가계부 해석 완료 여부(ready)와 현재 가계부 id. 로그인 유저가 바뀌면 재해석.
 export function useLedgerGate(userId: string | undefined): { ready: boolean; id: string | null } {
@@ -90,6 +92,42 @@ export function useLedgers(): Ledger[] {
     return () => { alive = false; supabase.removeChannel(ch); window.removeEventListener("datachange", fetchRows); };
   }, []);
   return rows;
+}
+
+// 전환 시트용: 가계부별 멤버 수 / 내 역할·별명 / 대기중 참여요청 수.
+// ledger_members·join_requests는 RLS로 내가 접근 가능한 범위만 반환된다.
+export function useLedgerMeta(): Record<string, LedgerMeta> {
+  const [uid, setUid] = useState<string | null>(null);
+  useEffect(() => { supabase.auth.getUser().then(({ data }) => setUid(data.user?.id ?? null)); }, []);
+  const [meta, setMeta] = useState<Record<string, LedgerMeta>>({});
+  useEffect(() => {
+    let alive = true;
+    const fetchMeta = async () => {
+      const [mres, jres] = await Promise.all([
+        supabase.from("ledger_members").select("*"),
+        supabase.from("join_requests").select("ledgerId").eq("status", "pending"),
+      ]);
+      const m: Record<string, LedgerMeta> = {};
+      for (const r of (mres.data as LedgerMember[]) ?? []) {
+        const e = (m[r.ledgerId] ??= { count: 0, pending: 0 });
+        e.count++;
+        if (r.userId === uid) { e.myRole = r.role; e.myNickname = r.nickname; }
+      }
+      for (const r of (jres.data as { ledgerId: string }[]) ?? []) {
+        const e = (m[r.ledgerId] ??= { count: 0, pending: 0 });
+        e.pending++;
+      }
+      if (alive) setMeta(m);
+    };
+    fetchMeta();
+    const ch = supabase.channel(`ledgermeta:${crypto.randomUUID()}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "ledger_members" }, fetchMeta)
+      .on("postgres_changes", { event: "*", schema: "public", table: "join_requests" }, fetchMeta)
+      .subscribe();
+    window.addEventListener("datachange", fetchMeta);
+    return () => { alive = false; supabase.removeChannel(ch); window.removeEventListener("datachange", fetchMeta); };
+  }, [uid]);
+  return meta;
 }
 
 export function useTransactions() {

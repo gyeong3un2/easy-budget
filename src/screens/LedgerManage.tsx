@@ -9,7 +9,7 @@ import {
 } from "../hooks/useLiveData";
 import Header from "../components/Header";
 import InviteSheet from "../components/InviteSheet";
-import EmojiPickerSheet from "../components/EmojiPickerSheet";
+import IconPickerSheet from "../components/IconPickerSheet";
 
 export default function LedgerManage() {
   const nav = useNavigate();
@@ -19,7 +19,7 @@ export default function LedgerManage() {
   const cur = useCurrentLedgerId();
   const pending = usePendingRequests();
   const [invite, setInvite] = useState(false);
-  const [emoji, setEmoji] = useState(false);
+  const [iconPick, setIconPick] = useState(false);
 
   return (
     <>
@@ -30,11 +30,11 @@ export default function LedgerManage() {
           <p className="text-[11px] text-neutral-500 mb-2">가계부 정보</p>
           <div className="flex items-center gap-3">
             <button
-              onClick={() => setEmoji(true)}
-              className="w-12 h-12 rounded-xl border border-neutral-200 text-2xl flex items-center justify-center shrink-0"
-              aria-label="이모지 변경"
+              onClick={() => setIconPick(true)}
+              className="w-12 h-12 rounded-xl border border-neutral-200 flex items-center justify-center shrink-0 text-[color:var(--accent)]"
+              aria-label="아이콘 변경"
             >
-              {ledger?.icon ?? "📒"}
+              <i className={`ti ti-${ledger?.icon ?? "book"} text-2xl`} aria-hidden="true" />
             </button>
             <input
               key={ledger?.id}
@@ -123,11 +123,11 @@ export default function LedgerManage() {
       </div>
 
       {invite && cur && <InviteSheet ledgerId={cur} onClose={() => setInvite(false)} />}
-      {emoji && (
-        <EmojiPickerSheet
+      {iconPick && (
+        <IconPickerSheet
           current={ledger?.icon}
-          onPick={(e) => { if (cur) updateLedger(cur, { icon: e }); }}
-          onClose={() => setEmoji(false)}
+          onPick={(ic) => { if (cur) updateLedger(cur, { icon: ic }); }}
+          onClose={() => setIconPick(false)}
         />
       )}
     </>

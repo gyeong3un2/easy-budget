@@ -33,8 +33,9 @@ export default function Home() {
     <>
       <Header
         left={
-          <button className="flex items-center gap-1 text-[15px] font-medium" onClick={() => setSwitcherOpen(true)}>
-            {ledger?.icon ?? "📒"} {ledger?.name ?? "가계부"} · {m}월 <i className="ti ti-chevron-down text-base text-neutral-400" aria-hidden="true" />
+          <button className="flex items-center gap-1.5 text-[15px] font-medium" onClick={() => setSwitcherOpen(true)}>
+            <i className={`ti ti-${ledger?.icon ?? "book"} text-base text-[color:var(--accent)]`} aria-hidden="true" />
+            {ledger?.name ?? "가계부"} · {m}월 <i className="ti ti-chevron-down text-base text-neutral-400" aria-hidden="true" />
           </button>
         }
       />

@@ -13,9 +13,9 @@ describe("updateLedger", () => {
   beforeEach(() => { from.mockClear(); update.mockClear(); });
 
   it("updates only the provided fields on the ledgers table", async () => {
-    await updateLedger("led-1", { name: "새이름", icon: "🏠" });
+    await updateLedger("led-1", { name: "새이름", icon: "home" });
     expect(from).toHaveBeenCalledWith("ledgers");
-    expect(update).toHaveBeenCalledWith({ name: "새이름", icon: "🏠" });
+    expect(update).toHaveBeenCalledWith({ name: "새이름", icon: "home" });
   });
 
   it("supports partial patch (name only)", async () => {
