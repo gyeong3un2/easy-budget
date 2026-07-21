@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useAuth } from "../lib/auth";
 
-type Mode = "login" | "signup" | "reset" | "sent";
+type Mode = "login" | "signup" | "reset";
 
 const INPUT = "w-full px-3.5 py-3 border border-neutral-200 rounded-xl text-[15px] outline-none";
 const PWWRAP = "flex items-center border border-neutral-200 rounded-xl px-3.5";
@@ -9,7 +9,7 @@ const PWINPUT = "flex-1 py-3 text-[15px] outline-none bg-transparent min-w-0";
 const PRIMARY = "w-full bg-[color:var(--accent)] disabled:opacity-40 text-white rounded-xl py-3 text-sm font-medium";
 
 export default function Login() {
-  const { signIn, signUp, signOut, sendReset, recovery, updatePassword, resendConfirmation } = useAuth();
+  const { signIn, signUp, signOut, sendReset, recovery, updatePassword } = useAuth();
   const [mode, setMode] = useState<Mode>("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -58,28 +58,6 @@ export default function Login() {
         {msg && <p className="text-xs text-green-600 mb-2">{msg}</p>}
         <button className={PRIMARY} disabled={!ok || busy} onClick={() => run(async () => { await updatePassword(pw); })}>
           비밀번호 변경
-        </button>
-      </div>
-    );
-  }
-
-  if (mode === "sent") {
-    return (
-      <div className="max-w-md mx-auto min-h-screen flex flex-col justify-center p-6">
-        <div className="w-14 h-14 rounded-2xl bg-[color:var(--bg-accent)] flex items-center justify-center mx-auto mb-4">
-          <i className="ti ti-mail text-[28px] text-[color:var(--accent)]" aria-hidden="true" />
-        </div>
-        <p className="text-[20px] font-medium text-center mb-1.5">가입 확인 메일을 보냈어요</p>
-        <p className="text-sm text-neutral-900 font-medium text-center">{email}</p>
-        <p className="text-[13px] text-neutral-500 text-center leading-relaxed mt-2 mb-6">
-          메일함에서 링크를 눌러 인증을 완료한 뒤<br />로그인해주세요.
-        </p>
-        <button className={PRIMARY} onClick={() => { setMode("login"); setErr(""); setMsg(""); }}>로그인하러 가기</button>
-        {msg && <p className="text-xs text-green-600 text-center mt-3">{msg}</p>}
-        {err && <p className="text-xs text-red-500 text-center mt-3">{err}</p>}
-        <button className="text-xs text-neutral-500 mt-3.5 mx-auto"
-          onClick={() => run(async () => { await resendConfirmation(email); setMsg("확인 메일을 다시 보냈어요."); })}>
-          메일이 안 왔나요? 다시 보내기
         </button>
       </div>
     );
