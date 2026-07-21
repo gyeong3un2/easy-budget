@@ -27,7 +27,7 @@ export default function Transactions() {
     if (t.includesMe) names.push("나");
     for (const id of t.participantMemberIds ?? []) {
       const m = members.find((mm) => mm.id === id);
-      if (m) names.push(m.name);
+      if (m) names.push(m.nickname);
     }
     return names.join("·") || "-";
   };
@@ -48,7 +48,7 @@ export default function Transactions() {
       </div>
 
       <div className="flex gap-1.5 flex-wrap mb-2">
-        {([["all", "전체"], ["me", "나"], ...members.map((mm) => [`member:${mm.id}`, mm.name] as [string, string])] as [string, string][]).map(([v, label]) => (
+        {([["all", "전체"], ["me", "나"], ...members.map((mm) => [`member:${mm.id}`, mm.nickname] as [string, string])] as [string, string][]).map(([v, label]) => (
           <button key={v} onClick={() => setPayerFilter(v)}
             className={`text-xs rounded-full px-2.5 py-1 border ${payerFilter === v ? "bg-[color:var(--bg-accent)] border-[color:var(--accent)] text-[color:var(--accent)]" : "border-neutral-200 text-neutral-500"}`}>{label}</button>
         ))}

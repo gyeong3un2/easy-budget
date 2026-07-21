@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  getCurrentLedgerId, addMember, deleteMember,
+  getCurrentLedgerId,
   addIncomeSource, updateIncomeSource, deleteIncomeSource,
+  updateMyName, updateMyNickname,
 } from "../lib/api";
-import { useMembers, useIncomeSources, useMyProfile } from "../hooks/useLiveData";
-import { updateMyName } from "../lib/api";
+import { useMembers, useMyMembership, useIncomeSources, useMyProfile } from "../hooks/useLiveData";
 import { useAuth } from "../lib/auth";
 import Header from "../components/Header";
 import IncomeSourceEditSheet from "../components/IncomeSourceEditSheet";
@@ -16,9 +16,9 @@ export default function Settings() {
   const nav = useNavigate();
   const { signOut } = useAuth();
   const members = useMembers();
+  const mine = useMyMembership();
   const incomeSources = useIncomeSources();
   const me = useMyProfile();
-  const [memberName, setMemberName] = useState("");
   const [editingSrc, setEditingSrc] = useState<EditingSrc>(null);
 
   async function saveSource(name: string, amount: number, day: number) {
@@ -82,19 +82,20 @@ export default function Settings() {
         </button>
 
         <div className="bg-white border border-neutral-200 rounded-xl overflow-hidden mb-3">
-          <p className="px-3 py-2.5 text-[11px] text-neutral-500 border-b border-neutral-200">구성원 (이 가계부)</p>
-          {members.map((mm) => (
-            <div key={mm.id} className="flex justify-between items-center px-3 py-2 text-xs border-b border-neutral-100 last:border-0">
-              <span>{mm.name}</span>
-              <button aria-label="삭제" onClick={() => deleteMember(mm.id!)}><i className="ti ti-trash text-neutral-300" aria-hidden="true" /></button>
+          <p className="px-3 py-2.5 text-[11px] text-neutral-500 border-b border-neutral-200">멤버 (이 가계부)</p>
+          {members.map((m) => (
+            <div key={m.id} className="flex items-center gap-2 px-3 py-2 text-sm border-b border-neutral-100 last:border-0">
+              {m.id === mine?.id ? (
+                <input defaultValue={m.nickname} key={m.id}
+                  className="flex-1 outline-none border-b border-transparent focus:border-neutral-300"
+                  onBlur={(e) => e.target.value.trim() && updateMyNickname(m.id!, e.target.value.trim())} />
+              ) : (
+                <span className="flex-1">{m.nickname}</span>
+              )}
+              {m.role === "owner" && <span className="text-[10px] text-[color:var(--accent)] bg-[color:var(--bg-accent)] rounded-full px-2 py-0.5">소유자</span>}
+              {m.id === mine?.id && <span className="text-[10px] text-neutral-400">나</span>}
             </div>
           ))}
-          <div className="flex items-center gap-2 px-3 py-2">
-            <input value={memberName} onChange={(e) => setMemberName(e.target.value)} placeholder="이름 (예: 배우자)"
-              className="flex-1 text-xs border border-neutral-200 rounded px-2 py-1 outline-none" />
-            <button className="text-xs text-[color:var(--accent)]"
-              onClick={async () => { const lid = getCurrentLedgerId(); if (lid && memberName) { await addMember(lid, memberName); setMemberName(""); } }}>추가</button>
-          </div>
         </div>
 
         <button onClick={signOut} className="w-full flex items-center gap-2 bg-white border border-neutral-200 rounded-xl px-3 py-3 text-sm text-red-500">

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { getCurrentLedgerId, getLedger, ensureLedger, getMyProfile } from "../lib/api";
-import { Ledger, Transaction, Card, Category, Member, IncomeSource } from "../types";
+import { Ledger, Transaction, Card, Category, LedgerMember, IncomeSource } from "../types";
 
 // 현재 가계부 id (localStorage). 로그인 후 최초 진입 시 ensureLedger로 보장.
 export function useCurrentLedgerId(): string | null {
@@ -88,9 +88,15 @@ export function useCategories() {
   const id = useCurrentLedgerId();
   return useTable<Category>("categories", id, "name");
 }
-export function useMembers() {
+export function useMembers() {           // 계정 멤버 (ledger_members)
   const id = useCurrentLedgerId();
-  return useTable<Member>("members", id);
+  return useTable<LedgerMember>("ledger_members", id, "createdAt");
+}
+export function useMyMembership(): LedgerMember | undefined {
+  const members = useMembers();
+  const [uid, setUid] = useState<string | null>(null);
+  useEffect(() => { supabase.auth.getUser().then(({ data }) => setUid(data.user?.id ?? null)); }, []);
+  return members.find((m) => m.userId === uid);
 }
 export function useMyProfile() {
   const [p, setP] = useState<{ id: string; name: string | null; email: string | null }>({ id: "", name: null, email: null });

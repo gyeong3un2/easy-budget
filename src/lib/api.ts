@@ -1,5 +1,5 @@
 import { supabase } from "./supabase";
-import { Transaction, CategoryRule, Ledger, Card, Member, Category, IncomeSource } from "../types";
+import { Transaction, CategoryRule, Ledger, Card, Member, LedgerMember, Category, IncomeSource } from "../types";
 import { DEFAULT_RULES, DEFAULT_CATEGORIES, DEFAULT_LEDGER_NAME } from "./defaults";
 
 const CUR_KEY = "sb.currentLedgerId";
@@ -30,6 +30,9 @@ export async function createLedger(name: string): Promise<string> {
     .insert({ name, ownerId: user!.id }).select("id").single();
   if (error) throw error;
   const id = data.id as string;
+  // owner 멤버십 먼저 생성 (하위 데이터 insert가 멤버 기반 RLS를 통과하려면 필요)
+  const prof = await supabase.from("profiles").select("name").eq("id", user!.id).maybeSingle();
+  await supabase.from("ledger_members").insert({ ledgerId: id, userId: user!.id, nickname: prof.data?.name ?? "나", role: "owner" });
   // 기본 카테고리/규칙 시드 (가계부별)
   await supabase.from("categories").insert(DEFAULT_CATEGORIES.map((c) => ({ ...c, ledgerId: id })));
   await supabase.from("rules").insert(DEFAULT_RULES.map((r) => ({ ...r, ledgerId: id })));
@@ -164,16 +167,31 @@ export async function deleteCard(id: string) {
   await supabase.from("cards").delete().eq("id", id); touch();
 }
 
-// --- members (per ledger) ---
+// --- (레거시) 이름-only members — QuickAddSheet가 아직 참조, Task 6에서 제거 ---
 export async function listMembers(ledgerId: string): Promise<Member[]> {
   const { data } = await supabase.from("members").select("*").eq("ledgerId", ledgerId);
   return data ?? [];
 }
-export async function addMember(ledgerId: string, name: string) {
-  await supabase.from("members").insert({ ledgerId, name }); touch();
+
+// --- ledger members (계정 멤버) ---
+export async function listLedgerMembers(ledgerId: string): Promise<LedgerMember[]> {
+  const { data } = await supabase.from("ledger_members").select("*").eq("ledgerId", ledgerId).order("createdAt");
+  return data ?? [];
 }
-export async function deleteMember(id: string) {
-  await supabase.from("members").delete().eq("id", id); touch();
+export async function updateMyNickname(memberId: string, nickname: string) {
+  await supabase.from("ledger_members").update({ nickname }).eq("id", memberId); touch();
+}
+export async function removeMember(memberId: string) {
+  await supabase.from("ledger_members").delete().eq("id", memberId); touch();
+}
+export async function leaveLedger(memberId: string) {
+  await supabase.from("ledger_members").delete().eq("id", memberId);
+  localStorage.removeItem(CUR_KEY); touch();
+}
+export async function transferOwnership(ledgerId: string, targetUserId: string) {
+  const { error } = await supabase.rpc("transfer_ownership", { p_ledger_id: ledgerId, p_target_user: targetUserId });
+  if (error) throw error;
+  touch();
 }
 
 // --- income sources (per ledger) ---
