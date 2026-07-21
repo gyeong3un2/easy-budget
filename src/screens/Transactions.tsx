@@ -1,13 +1,15 @@
 import { useState } from "react";
 import { useTransactions, useMembers, useCategories } from "../hooks/useLiveData";
-import { deleteTransaction, updateTransaction, addUserRule } from "../lib/db";
+import { deleteTransaction } from "../lib/db";
+import { Transaction } from "../types";
+import QuickAddSheet from "../components/QuickAddSheet";
 
 export default function Transactions() {
   const txs = useTransactions();
   const members = useMembers();
   const categories = useCategories();
   const [q, setQ] = useState("");
-  const [editing, setEditing] = useState<number | null>(null);
+  const [editTx, setEditTx] = useState<Transaction | null>(null);
   const [payerFilter, setPayerFilter] = useState<string>("all");
 
   const filtered = txs.filter((t) => {
@@ -32,12 +34,6 @@ export default function Transactions() {
   }, {});
   const iconOf = (n: string) => categories.find((c) => c.name === n)?.icon ?? "dots";
 
-  async function changeCategory(id: number, description: string, category: string) {
-    await updateTransaction(id, { category });
-    if (description) await addUserRule(description, category);
-    setEditing(null);
-  }
-
   return (
     <div className="p-4">
       <p className="text-[15px] font-medium mb-3">전체 내역</p>
@@ -60,21 +56,18 @@ export default function Transactions() {
           {items.map((t) => (
             <div key={t.id} className="flex items-center gap-3 py-2">
               <div className="w-8 h-8 rounded-lg bg-neutral-100 flex items-center justify-center">
-                <i className={`ti ti-${iconOf(t.category)} text-lg text-neutral-600`} aria-hidden="true" />
+                <i className={`ti ti-${t.kind === "income" ? "cash" : iconOf(t.category)} text-lg text-neutral-600`} aria-hidden="true" />
               </div>
-              <div className="flex-1">
+              <button className="flex-1 text-left" onClick={() => setEditTx(t)}>
                 <p className="text-sm">{t.description || "(내용 없음)"} <span className="text-[10px] text-neutral-400">· {participantsLabel(t)}</span></p>
-                {editing === t.id ? (
-                  <select autoFocus defaultValue={t.category} className="text-[11px] text-neutral-500 bg-transparent"
-                    onChange={(e) => changeCategory(t.id!, t.description, e.target.value)}
-                    onBlur={() => setEditing(null)}>
-                    {categories.map((c) => <option key={c.id}>{c.name}</option>)}
-                  </select>
-                ) : (
-                  <button className="text-[11px] text-neutral-500" onClick={() => setEditing(t.id!)}>{t.category} ▾</button>
-                )}
-              </div>
-              <span className="text-sm font-medium">{t.amount.toLocaleString()}</span>
+                <span className="text-[11px] text-neutral-500">{t.category}</span>
+              </button>
+              <span className={`text-sm font-medium ${t.kind === "income" ? "text-[color:var(--accent)]" : ""}`}>
+                {t.kind === "income" ? "+" : "-"}{t.amount.toLocaleString()}
+              </span>
+              <button aria-label="수정" onClick={() => setEditTx(t)}>
+                <i className="ti ti-edit text-neutral-300 text-base" aria-hidden="true" />
+              </button>
               <button aria-label="삭제" onClick={() => deleteTransaction(t.id!)}>
                 <i className="ti ti-trash text-neutral-300 text-base" aria-hidden="true" />
               </button>
@@ -83,6 +76,8 @@ export default function Transactions() {
         </div>
       ))}
       {filtered.length === 0 && <p className="text-sm text-neutral-400 mt-6 text-center">내역이 없어요.</p>}
+
+      {editTx && <QuickAddSheet editTx={editTx} onClose={() => setEditTx(null)} />}
     </div>
   );
 }

@@ -17,6 +17,7 @@ export default function Calendar() {
   const [ym, setYm] = useState({ y: now.getFullYear(), m: now.getMonth() + 1 });
   const [selected, setSelected] = useState<number>(now.getDate());
   const [sheetDate, setSheetDate] = useState<string | null>(null);
+  const [editTx, setEditTx] = useState<(typeof txs)[number] | null>(null);
 
   const { y, m } = ym;
   const totals = dayTotals(txs, y, m);
@@ -67,7 +68,7 @@ export default function Calendar() {
             <button key={day} onClick={() => setSelected(day)}
               className={`min-h-[46px] p-1 rounded-lg text-left ${on ? "bg-[color:var(--bg-accent)]" : ""}`}>
               <div className={`text-[11px] ${on ? "font-medium text-[color:var(--accent)]" : ""}`}>{day}</div>
-              {t?.expense ? <div className="text-[9px] text-red-500 leading-tight">{abbrevKRW(t.expense)}</div> : null}
+              {t?.expense ? <div className="text-[9px] text-red-500 leading-tight">-{abbrevKRW(t.expense)}</div> : null}
               {t?.income ? <div className="text-[9px] text-[color:var(--accent)] leading-tight">+{abbrevKRW(t.income)}</div> : null}
             </button>
           );
@@ -92,17 +93,18 @@ export default function Calendar() {
           <p className="text-sm text-neutral-400">기록 없음</p>
         )}
         {dayEntries.map((t) => (
-          <div key={t.id} className="flex items-center gap-2 py-1.5 text-sm">
+          <button key={t.id} className="w-full flex items-center gap-2 py-1.5 text-sm text-left" onClick={() => setEditTx(t)}>
             <i className={`ti ti-${t.kind === "income" ? "cash" : iconOf(t.category)} text-base ${t.kind === "income" ? "text-[color:var(--accent)]" : "text-neutral-500"}`} aria-hidden="true" />
             <span className="flex-1">{t.description || t.category}</span>
             <span className={t.kind === "income" ? "text-[color:var(--accent)] font-medium" : "font-medium"}>
-              {t.kind === "income" ? "+" : ""}{t.amount.toLocaleString()}
+              {t.kind === "income" ? "+" : "-"}{t.amount.toLocaleString()}
             </span>
-          </div>
+          </button>
         ))}
       </div>
 
       {sheetDate && <QuickAddSheet initialDate={sheetDate} onClose={() => setSheetDate(null)} />}
+      {editTx && <QuickAddSheet editTx={editTx} onClose={() => setEditTx(null)} />}
     </div>
   );
 }

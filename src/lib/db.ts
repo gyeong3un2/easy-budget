@@ -93,6 +93,21 @@ export class BudgetDB extends Dexie {
         const count = await tx.table("categories").count();
         if (count === 0) await tx.table("categories").bulkAdd(DEFAULT_CATEGORIES.map((c) => ({ ...c })));
       });
+    // v6: 자동 축적된 규칙을 정리하고 기본 규칙을 축소된 7개로 초기화
+    this.version(6)
+      .stores({
+        transactions: "++id, date, category, ledgerId, cardId",
+        rules: "++id, keyword, source",
+        settings: "id",
+        ledgers: "++id",
+        cards: "++id, isDefault, ledgerId",
+        members: "++id, ledgerId",
+        categories: "++id, name",
+      })
+      .upgrade(async (tx) => {
+        await tx.table("rules").clear();
+        await tx.table("rules").bulkAdd(DEFAULT_RULES.map((r) => ({ ...r })));
+      });
   }
 }
 
@@ -198,6 +213,11 @@ export async function renameCategory(id: number, oldName: string, newName: strin
     await db.transactions.where("category").equals(oldName).modify({ category: newName });
     await db.rules.filter((r) => r.category === oldName).modify({ category: newName });
   });
+}
+// 이름·아이콘 동시 갱신 (이름이 바뀌면 tx/rules 연쇄 갱신)
+export async function updateCategory(id: number, oldName: string, name: string, icon: string) {
+  if (name !== oldName) await renameCategory(id, oldName, name);
+  await db.categories.update(id, { icon });
 }
 export async function deleteCategory(id: number, name: string) {
   await db.transaction("rw", [db.categories, db.transactions, db.rules], async () => {

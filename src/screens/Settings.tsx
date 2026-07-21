@@ -19,7 +19,11 @@ export default function Settings() {
   }
   async function upload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
-    if (file) { await importJSON(await file.text()); alert("복원 완료"); }
+    e.target.value = "";
+    if (!file) return;
+    if (!confirm("불러오면 지금 저장된 모든 데이터가 백업 파일 내용으로 덮어써집니다. 계속할까요?")) return;
+    await importJSON(await file.text());
+    alert("복원 완료");
   }
 
   return (

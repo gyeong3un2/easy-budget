@@ -4,8 +4,9 @@ import {
   db, seedDefaults, getRules, addUserRule,
   getSettings, listLedgers, getCurrentLedgerId,
   addTransaction, listTransactions,
-  listCategories, renameCategory, deleteCategory,
+  listCategories, renameCategory, deleteCategory, updateCategory,
 } from "../src/lib/db";
+import { DEFAULT_RULES } from "../src/lib/defaults";
 
 beforeEach(async () => {
   await db.delete();
@@ -14,10 +15,14 @@ beforeEach(async () => {
 });
 
 describe("db", () => {
-  it("seedDefaults: 기본 규칙이 들어간다", async () => {
+  it("seedDefaults: 축소된 기본 규칙 7개만 들어간다", async () => {
     const rules = await getRules();
-    expect(rules.length).toBeGreaterThan(0);
-    expect(rules.some((r) => r.keyword === "스벅")).toBe(true);
+    expect(rules).toHaveLength(DEFAULT_RULES.length);
+    expect(rules.length).toBe(7);
+    expect(rules.some((r) => r.keyword === "점심")).toBe(true);
+    expect(rules.some((r) => r.keyword === "편의점")).toBe(true);
+    // 예전 기본 규칙은 더 이상 없음
+    expect(rules.some((r) => r.keyword === "스벅")).toBe(false);
   });
 
   it("seedDefaults: 기본 가계부가 생기고 currentLedgerId가 설정된다", async () => {
@@ -64,6 +69,25 @@ describe("db", () => {
     const cats = await listCategories();
     expect(cats.some((c) => c.name === "카페")).toBe(true);
     expect(cats.some((c) => c.name === "카페/간식")).toBe(false);
+  });
+
+  it("updateCategory: 아이콘만 바꾸면 이름·연쇄는 그대로", async () => {
+    const cafe = (await listCategories()).find((c) => c.name === "카페/간식")!;
+    await updateCategory(cafe.id!, "카페/간식", "카페/간식", "cup");
+    const after = (await listCategories()).find((c) => c.id === cafe.id)!;
+    expect(after.name).toBe("카페/간식");
+    expect(after.icon).toBe("cup");
+  });
+
+  it("updateCategory: 이름과 아이콘을 함께 바꾸면 지출도 반영", async () => {
+    const lid = (await getCurrentLedgerId())!;
+    await addTransaction({ ledgerId: lid, category: "교통", amount: 1500, description: "버스", rawText: "", date: "2026-07-20", createdAt: 0, includesMe: true, participantMemberIds: [] });
+    const traffic = (await listCategories()).find((c) => c.name === "교통")!;
+    await updateCategory(traffic.id!, "교통", "이동", "car");
+    const after = (await listCategories()).find((c) => c.id === traffic.id)!;
+    expect(after.name).toBe("이동");
+    expect(after.icon).toBe("car");
+    expect((await listTransactions(lid))[0].category).toBe("이동");
   });
 
   it("deleteCategory: 지출은 기타로, 규칙은 삭제", async () => {

@@ -1,8 +1,11 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
-import { db, addCategory, renameCategory, deleteCategory, countTxByCategory, addUserRule, deleteRule } from "../lib/db";
+import { db, addCategory, updateCategory, deleteCategory, countTxByCategory, addUserRule, deleteRule } from "../lib/db";
 import { useCategories } from "../hooks/useLiveData";
+import CategoryEditSheet, { ICON_CHOICES } from "../components/CategoryEditSheet";
+
+type Editing = { id?: number; name: string; icon: string } | null;
 
 export default function Categories() {
   const nav = useNavigate();
@@ -11,13 +14,10 @@ export default function Categories() {
   const [q, setQ] = useState("");
   const [kw, setKw] = useState("");
   const [ruleCat, setRuleCat] = useState("");
+  const [editing, setEditing] = useState<Editing>(null);
 
   const filteredRules = rules.filter((r) => r.keyword.includes(q) || r.category.includes(q));
 
-  async function rename(id: number, oldName: string) {
-    const name = prompt("카테고리 이름", oldName);
-    if (name && name !== oldName) await renameCategory(id, oldName, name);
-  }
   async function remove(id: number, name: string) {
     if (name === "기타") return;
     const n = await countTxByCategory(name);
@@ -38,7 +38,7 @@ export default function Categories() {
         <div className="flex items-center justify-between px-3 py-2.5 border-b border-neutral-200">
           <span className="text-[11px] text-neutral-500">카테고리</span>
           <button className="text-xs text-[color:var(--accent)] flex items-center gap-1"
-            onClick={async () => { const name = prompt("새 카테고리 이름"); if (name) await addCategory(name); }}>
+            onClick={() => setEditing({ name: "", icon: ICON_CHOICES[0] })}>
             <i className="ti ti-plus text-sm" aria-hidden="true" /> 추가
           </button>
         </div>
@@ -46,7 +46,7 @@ export default function Categories() {
           <div key={c.id} className="flex items-center gap-2 px-3 py-2 text-sm border-b border-neutral-100 last:border-0">
             <i className={`ti ti-${c.icon} text-base text-neutral-500`} aria-hidden="true" />
             <span className="flex-1">{c.name}</span>
-            <button aria-label="이름 수정" onClick={() => rename(c.id!, c.name)}><i className="ti ti-edit text-neutral-400 text-base" aria-hidden="true" /></button>
+            <button aria-label="수정" onClick={() => setEditing({ id: c.id, name: c.name, icon: c.icon })}><i className="ti ti-edit text-neutral-400 text-base" aria-hidden="true" /></button>
             {c.name !== "기타" && (
               <button aria-label="삭제" onClick={() => remove(c.id!, c.name)}><i className="ti ti-trash text-neutral-300 text-base" aria-hidden="true" /></button>
             )}
@@ -86,6 +86,20 @@ export default function Categories() {
             }}>추가</button>
         </div>
       </div>
+
+      {editing && (
+        <CategoryEditSheet
+          title={editing.id == null ? "카테고리 추가" : "카테고리 수정"}
+          initialName={editing.name}
+          initialIcon={editing.icon}
+          onClose={() => setEditing(null)}
+          onSave={async (name, icon) => {
+            if (editing.id == null) await addCategory(name, icon);
+            else await updateCategory(editing.id, editing.name, name, icon);
+            setEditing(null);
+          }}
+        />
+      )}
     </div>
   );
 }

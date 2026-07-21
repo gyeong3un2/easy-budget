@@ -6,6 +6,19 @@
   --accent: #378add;
   --bg-accent: #e6f1fb;
 }
+html, body {
+  overflow-x: hidden;
+  overscroll-behavior-y: none;
+}
 body {
   @apply bg-neutral-50 text-neutral-900 antialiased;
+  min-height: 100dvh;
+}
+* {
+  /* 더블탭 확대 / 300ms 탭 딜레이 제거 */
+  touch-action: manipulation;
+}
+/* iOS는 폰트 16px 미만 입력창에 포커스하면 화면을 확대함 → 확대 방지 */
+input, select, textarea {
+  font-size: 16px;
 }

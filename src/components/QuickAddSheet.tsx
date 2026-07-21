@@ -1,24 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { parseExpense } from "../lib/parser";
 import { categorize } from "../lib/categorizer";
-import { addTransaction, getRules, addUserRule, getCurrentLedgerId, listCards, getDefaultCard, listMembers } from "../lib/db";
+import { addTransaction, updateTransaction, getRules, getCurrentLedgerId, listCards, getDefaultCard, listMembers } from "../lib/db";
 import { useCategories } from "../hooks/useLiveData";
-import { CategoryRule, Card, TxKind } from "../types";
+import { CategoryRule, Card, TxKind, Transaction } from "../types";
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-export default function QuickAddSheet({ onClose, initialDate }: { onClose: () => void; initialDate?: string }) {
+export default function QuickAddSheet({ onClose, initialDate, editTx }: { onClose: () => void; initialDate?: string; editTx?: Transaction }) {
   const categories = useCategories();
-  const [kind, setKind] = useState<TxKind>("expense");
-  const [text, setText] = useState("");
-  const [date, setDate] = useState(initialDate ?? today());
+  const [kind, setKind] = useState<TxKind>(editTx?.kind ?? "expense");
+  const [text, setText] = useState(editTx ? (editTx.rawText || `${editTx.description} ${editTx.amount}`) : "");
+  const [date, setDate] = useState(editTx?.date ?? initialDate ?? today());
   const [rules, setRules] = useState<CategoryRule[]>([]);
-  const [override, setOverride] = useState<string | null>(null);
+  const [override, setOverride] = useState<string | null>(editTx && editTx.kind !== "income" ? editTx.category : null);
   const [cards, setCards] = useState<Card[]>([]);
-  const [cardId, setCardId] = useState<number | undefined>(undefined);
+  const [cardId, setCardId] = useState<number | undefined>(editTx?.cardId);
   const [members, setMembers] = useState<{ id?: number; name: string }[]>([]);
-  const [includesMe, setIncludesMe] = useState(true);
-  const [participantIds, setParticipantIds] = useState<number[]>([]);
+  const [includesMe, setIncludesMe] = useState(editTx?.includesMe ?? true);
+  const [participantIds, setParticipantIds] = useState<number[]>(editTx?.participantMemberIds ?? []);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -26,7 +26,7 @@ export default function QuickAddSheet({ onClose, initialDate }: { onClose: () =>
     getCurrentLedgerId().then((lid) => {
       if (lid == null) return;
       listCards(lid).then(setCards);
-      getDefaultCard(lid).then((c) => setCardId(c?.id));
+      if (!editTx) getDefaultCard(lid).then((c) => setCardId(c?.id));
       listMembers(lid).then(setMembers);
     });
     inputRef.current?.focus();
@@ -41,8 +41,7 @@ export default function QuickAddSheet({ onClose, initialDate }: { onClose: () =>
     if (parsed.amount == null || parsed.amount <= 0) return;
     const ledgerId = await getCurrentLedgerId();
     if (ledgerId == null) return;
-    if (!isIncome && override && parsed.description) await addUserRule(parsed.description, override);
-    await addTransaction({
+    const fields = {
       ledgerId,
       kind,
       amount: parsed.amount,
@@ -50,12 +49,16 @@ export default function QuickAddSheet({ onClose, initialDate }: { onClose: () =>
       category: isIncome ? "수입" : category,
       rawText: text,
       date,
-      createdAt: Date.now(),
-      includesMe: true,
+      includesMe: isIncome ? true : includesMe,
       participantMemberIds: isIncome ? [] : participantIds,
       cardId: isIncome ? undefined : cardId,
-      settlement: !isIncome && cards.find((c) => c.id === cardId)?.type === "credit" ? "pending" : undefined,
-    });
+      settlement: !isIncome && cards.find((c) => c.id === cardId)?.type === "credit" ? (editTx?.settlement ?? "pending") : undefined,
+    };
+    if (editTx?.id != null) {
+      await updateTransaction(editTx.id, fields);
+    } else {
+      await addTransaction({ ...fields, createdAt: Date.now() });
+    }
     onClose();
   }
 
