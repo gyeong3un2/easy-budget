@@ -40,8 +40,8 @@ export async function createLedger(name: string): Promise<string> {
   touch();
   return id;
 }
-export async function renameLedger(id: string, name: string) {
-  await supabase.from("ledgers").update({ name }).eq("id", id); touch();
+export async function updateLedger(id: string, patch: { name?: string; icon?: string }) {
+  await supabase.from("ledgers").update(patch).eq("id", id); touch();
 }
 export async function deleteLedger(id: string) {
   await supabase.from("ledgers").delete().eq("id", id); touch(); // 하위는 on delete cascade
