@@ -15,6 +15,7 @@ type AuthValue = {
   signOut: () => Promise<void>;
   sendReset: (email: string) => Promise<void>;
   updatePassword: (password: string) => Promise<void>;
+  resendConfirmation: (email: string) => Promise<void>;
 };
 
 const Ctx = createContext<AuthValue>(null as unknown as AuthValue);
@@ -48,8 +49,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       email: email.trim(), password, options: { emailRedirectTo: redirectUrl },
     });
     if (error) {
-      if (error.message.toLowerCase().includes("registered")) throw new Error("이미 가입된 이메일이에요.");
-      throw new Error(error.message);
+      const m = error.message.toLowerCase();
+      if (m.includes("registered") || m.includes("already")) throw new Error("이미 가입된 이메일이에요.");
+      if (m.includes("invalid") && m.includes("email")) throw new Error("이메일 형식이 올바르지 않아요.");
+      if (m.includes("password")) throw new Error("비밀번호가 조건에 맞지 않아요 (8자 이상).");
+      throw new Error("가입에 실패했어요. 잠시 후 다시 시도해주세요.");
     }
     return !!data.session;
   }
@@ -71,8 +75,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setRecovery(false);
   }
 
+  async function resendConfirmation(email: string) {
+    const { error } = await supabase.auth.resend({
+      type: "signup", email: email.trim(), options: { emailRedirectTo: redirectUrl },
+    });
+    if (error) throw new Error("메일 재전송에 실패했어요.");
+  }
+
   return (
-    <Ctx.Provider value={{ session, loading, recovery, signIn, signUp, signOut, sendReset, updatePassword }}>
+    <Ctx.Provider value={{ session, loading, recovery, signIn, signUp, signOut, sendReset, updatePassword, resendConfirmation }}>
       {children}
     </Ctx.Provider>
   );
