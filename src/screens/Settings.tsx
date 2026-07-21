@@ -9,6 +9,7 @@ import { useIncomeSources, useMyProfile } from "../hooks/useLiveData";
 import { useAuth } from "../lib/auth";
 import Header from "../components/Header";
 import IncomeSourceEditSheet from "../components/IncomeSourceEditSheet";
+import InlineEdit from "../components/InlineEdit";
 
 type EditingSrc = { id?: string; name: string; amount: number; day: number } | null;
 
@@ -37,9 +38,8 @@ export default function Settings() {
           <p className="text-[11px] text-neutral-500 mb-2">내 계정</p>
           <div className="flex items-center gap-2 mb-1.5">
             <span className="text-[11px] text-neutral-400 w-10">이름</span>
-            <input key={me.id} defaultValue={me.name ?? ""} placeholder="이름"
-              className="flex-1 text-sm outline-none border-b border-transparent focus:border-neutral-300"
-              onBlur={(e) => e.target.value.trim() && updateMyName(e.target.value)} />
+            <InlineEdit key={me.id} value={me.name ?? ""} placeholder="이름"
+              className="flex-1 text-sm" onSave={(v) => updateMyName(v)} />
           </div>
           <div className="flex items-center gap-2">
             <span className="text-[11px] text-neutral-400 w-10">이메일</span>

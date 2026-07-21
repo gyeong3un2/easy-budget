@@ -10,6 +10,7 @@ import {
 import Header from "../components/Header";
 import InviteSheet from "../components/InviteSheet";
 import IconPickerSheet from "../components/IconPickerSheet";
+import InlineEdit from "../components/InlineEdit";
 
 export default function LedgerManage() {
   const nav = useNavigate();
@@ -36,15 +37,12 @@ export default function LedgerManage() {
             >
               <i className={`ti ti-${ledger?.icon ?? "book"} text-2xl`} aria-hidden="true" />
             </button>
-            <input
+            <InlineEdit
               key={ledger?.id}
-              defaultValue={ledger?.name ?? ""}
+              value={ledger?.name ?? ""}
               placeholder="가계부 이름"
-              className="flex-1 text-sm outline-none border-b border-transparent focus:border-neutral-300"
-              onBlur={(e) => {
-                const v = e.target.value.trim();
-                if (cur && v && v !== ledger?.name) updateLedger(cur, { name: v });
-              }}
+              className="flex-1 text-sm"
+              onSave={(v) => { if (cur) updateLedger(cur, { name: v }); }}
             />
           </div>
         </div>
@@ -62,9 +60,8 @@ export default function LedgerManage() {
           {members.map((m) => (
             <div key={m.id} className="flex items-center gap-2 px-3 py-2 text-sm border-b border-neutral-100 last:border-0">
               {m.id === mine?.id ? (
-                <input defaultValue={m.nickname} key={m.id}
-                  className="flex-1 outline-none border-b border-transparent focus:border-neutral-300"
-                  onBlur={(e) => e.target.value.trim() && updateMyNickname(m.id!, e.target.value.trim())} />
+                <InlineEdit value={m.nickname} key={m.id} className="flex-1"
+                  onSave={(v) => updateMyNickname(m.id!, v)} />
               ) : (
                 <span className="flex-1">{m.nickname}</span>
               )}
