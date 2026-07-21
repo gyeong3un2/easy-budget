@@ -22,6 +22,7 @@ export default function Home() {
   const pct = prev > 0 ? Math.round(((spent - prev) / prev) * 100) : 0;
   const ratio = incomeRatio(spent, income);
   const top = topCategories(txs, y, m, 3);
+  const recent = txs.slice(0, 5);
   const categories = useCategories();
   const iconOf = (name: string) => categories.find((c) => c.name === name)?.icon ?? "dots";
 
@@ -72,11 +73,30 @@ export default function Home() {
         ))}
       </div>
 
-        <button onClick={() => nav("/history")}
-          className="w-full flex items-center justify-between bg-white border border-neutral-200 rounded-xl px-4 py-3.5 text-sm mt-3">
-          <span>전체 내역 보기</span>
-          <i className="ti ti-chevron-right text-neutral-400" aria-hidden="true" />
-        </button>
+        <div className="bg-white border border-neutral-200 rounded-xl p-4 mt-3">
+          <p className="text-[13px] text-neutral-500 mb-3">최근 내역</p>
+          {recent.length === 0 && <p className="text-sm text-neutral-400">아직 기록이 없어요.</p>}
+          {recent.map((t) => (
+            <div key={t.id} className="flex items-center gap-3 mb-3 last:mb-0">
+              <div className="w-8 h-8 rounded-lg bg-neutral-100 flex items-center justify-center">
+                <i className={`ti ti-${t.kind === "income" ? "cash" : iconOf(t.category)} text-lg text-neutral-600`} aria-hidden="true" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm truncate">{t.description || t.category}</p>
+                <p className="text-[11px] text-neutral-400">{t.date.slice(5)} · {t.category}</p>
+              </div>
+              <span className={`text-sm font-medium ${t.kind === "income" ? "text-[color:var(--accent)]" : ""}`}>
+                {t.kind === "income" ? "+" : "-"}{t.amount.toLocaleString()}
+              </span>
+            </div>
+          ))}
+          {txs.length > recent.length && (
+            <button onClick={() => nav("/history")}
+              className="w-full text-center text-xs text-[color:var(--accent)] pt-2.5 mt-1 border-t border-neutral-100">
+              더보기
+            </button>
+          )}
+        </div>
       </div>
     </>
   );

@@ -38,6 +38,15 @@ export default function QuickAddSheet({ onClose, initialDate, editTx }: { onClos
   const category = override ?? autoCategory;
   const isIncome = kind === "income";
 
+  // 접힌 '상세'에 현재 선택값 요약을 보여줘 뭘 골랐는지 모른 채 저장하는 걸 방지
+  const dateLabel = date === today() ? "오늘" : date.slice(5).replace("-", "/");
+  const cardName = cards.find((c) => c.id === cardId)?.name;
+  const whoLabel = [includesMe ? "나" : null, ...participantIds.map((id) => members.find((m) => m.id === id)?.name)].filter(Boolean).join("·");
+  const detailSummary = (isIncome
+    ? [dateLabel]
+    : [dateLabel, cards.length ? (cardName ?? "카드 없음") : null, whoLabel || "참여자 없음"]
+  ).filter(Boolean).join(" · ");
+
   async function save() {
     if (parsed.amount == null || parsed.amount <= 0) return;
     const ledgerId = await getCurrentLedgerId();
@@ -76,14 +85,13 @@ export default function QuickAddSheet({ onClose, initialDate, editTx }: { onClos
           <button className={tab(isIncome, "text-[color:var(--accent)]")} onClick={() => setKind("income")}>수입</button>
         </div>
 
-        <div className="flex items-center gap-2 mb-2.5">
-          <input ref={inputRef} value={text} onChange={(e) => { setText(e.target.value); setOverride(null); }}
-            placeholder={isIncome ? "급여 300만" : "스벅 5천"}
-            className="flex-1 min-w-0 px-3.5 py-2.5 border border-[color:var(--accent)] rounded-xl text-[15px] outline-none" />
-          <div className="text-right leading-none">
-            <span className="text-xl font-medium">{(parsed.amount ?? 0).toLocaleString()}</span>
-            <span className="text-xs text-neutral-500">원</span>
-          </div>
+        <input ref={inputRef} value={text} onChange={(e) => { setText(e.target.value); setOverride(null); }}
+          placeholder={isIncome ? "급여 300만" : "스벅 5천"}
+          className="w-full px-3.5 py-2.5 border border-[color:var(--accent)] rounded-xl text-[15px] outline-none mb-2" />
+
+        <div className="text-center mb-2.5">
+          <span className="text-2xl font-medium">{(parsed.amount ?? 0).toLocaleString()}</span>
+          <span className="text-sm text-neutral-500">원</span>
         </div>
 
         {!isIncome && (
@@ -98,8 +106,10 @@ export default function QuickAddSheet({ onClose, initialDate, editTx }: { onClos
         )}
 
         <button onClick={() => setShowDetail((v) => !v)}
-          className="w-full flex items-center justify-center gap-1 text-xs text-neutral-400 py-1.5 mb-1">
-          상세 <i className={`ti ti-chevron-${showDetail ? "up" : "down"} text-sm`} aria-hidden="true" />
+          className="w-full flex items-center justify-center gap-1 text-xs py-1.5 mb-1 min-w-0">
+          <span className="text-neutral-400 shrink-0">상세</span>
+          {!showDetail && <span className="text-neutral-500 truncate">· {detailSummary}</span>}
+          <i className={`ti ti-chevron-${showDetail ? "up" : "down"} text-sm text-neutral-400 shrink-0`} aria-hidden="true" />
         </button>
 
         {showDetail && (

@@ -6,16 +6,16 @@ import {
 } from "../lib/db";
 import { useMembers, useIncomeSources } from "../hooks/useLiveData";
 import Header from "../components/Header";
-import CommaInput from "../components/CommaInput";
+import IncomeSourceEditSheet from "../components/IncomeSourceEditSheet";
+
+type EditingSrc = { id?: number; name: string; amount: number; day: number } | null;
 
 export default function Settings() {
   const nav = useNavigate();
   const members = useMembers();
   const incomeSources = useIncomeSources();
   const [memberName, setMemberName] = useState("");
-  const [srcName, setSrcName] = useState("");
-  const [srcAmount, setSrcAmount] = useState(0);
-  const [srcDay, setSrcDay] = useState(25);
+  const [editingSrc, setEditingSrc] = useState<EditingSrc>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   async function download() {
@@ -33,12 +33,14 @@ export default function Settings() {
     await importJSON(await file.text());
     alert("복원 완료");
   }
-  async function addSource() {
-    const lid = await getCurrentLedgerId();
-    if (lid != null && srcName.trim() && srcAmount > 0) {
-      await addIncomeSource(lid, srcName.trim(), srcAmount, srcDay);
-      setSrcName(""); setSrcAmount(0); setSrcDay(25);
+  async function saveSource(name: string, amount: number, day: number) {
+    if (editingSrc?.id != null) {
+      await updateIncomeSource(editingSrc.id, { name, amount, day });
+    } else {
+      const lid = await getCurrentLedgerId();
+      if (lid != null) await addIncomeSource(lid, name, amount, day);
     }
+    setEditingSrc(null);
   }
 
   return (
@@ -46,41 +48,29 @@ export default function Settings() {
       <Header title="설정" />
       <div className="p-4">
         <div className="bg-white border border-neutral-200 rounded-xl overflow-hidden mb-3">
-          <p className="px-3 py-2.5 text-[11px] text-neutral-500 border-b border-neutral-200">고정 수입 (매월)</p>
+          <div className="flex items-center justify-between px-3 py-2.5 border-b border-neutral-200">
+            <span className="text-[11px] text-neutral-500">고정 수입 (매월)</span>
+            <button className="text-xs text-[color:var(--accent)] flex items-center gap-1"
+              onClick={() => setEditingSrc({ name: "", amount: 0, day: 25 })}>
+              <i className="ti ti-plus text-sm" aria-hidden="true" /> 추가
+            </button>
+          </div>
+          {incomeSources.length === 0 && <p className="px-3 py-3 text-xs text-neutral-400">"추가"로 월급 등 고정 수입을 등록하세요.</p>}
           {incomeSources.map((s) => (
-            <div key={s.id} className="px-3 py-2.5 border-b border-neutral-100 last:border-0">
-              <div className="flex items-center gap-2 mb-1">
-                <input defaultValue={s.name} placeholder="이름"
-                  className="flex-1 min-w-0 text-sm outline-none border-b border-transparent focus:border-neutral-300"
-                  onBlur={(e) => updateIncomeSource(s.id!, { name: e.target.value.trim() || s.name })} />
-                <CommaInput value={s.amount} onCommit={(n) => updateIncomeSource(s.id!, { amount: n })}
-                  className="w-32 text-right text-sm font-medium outline-none border-b border-transparent focus:border-neutral-300" />
-                <button aria-label="삭제" onClick={() => deleteIncomeSource(s.id!)}><i className="ti ti-trash text-neutral-300 text-base" aria-hidden="true" /></button>
+            <div key={s.id} className="flex items-center gap-2 px-3 py-2.5 text-sm border-b border-neutral-100 last:border-0">
+              <div className="flex-1 min-w-0">
+                <p className="truncate">{s.name}</p>
+                <p className="text-[11px] text-neutral-400">매월 {s.day}일 입금</p>
               </div>
-              <div className="flex items-center gap-1 text-[11px] text-neutral-400">
-                매월
-                <input type="number" min={1} max={31} defaultValue={s.day}
-                  className="w-10 text-xs text-right border border-neutral-200 rounded px-1 py-0.5"
-                  onBlur={(e) => updateIncomeSource(s.id!, { day: Number(e.target.value) || 1 })} />
-                일 입금
-              </div>
+              <span className="text-sm font-medium">{s.amount.toLocaleString()}</span>
+              <button aria-label="수정" onClick={() => setEditingSrc({ id: s.id, name: s.name, amount: s.amount, day: s.day })}>
+                <i className="ti ti-edit text-neutral-400 text-base" aria-hidden="true" />
+              </button>
+              <button aria-label="삭제" onClick={() => deleteIncomeSource(s.id!)}>
+                <i className="ti ti-trash text-neutral-300 text-base" aria-hidden="true" />
+              </button>
             </div>
           ))}
-          <div className="px-3 py-2.5">
-            <div className="flex items-center gap-2 mb-1.5">
-              <input value={srcName} onChange={(e) => setSrcName(e.target.value)} placeholder="이름 (예: 월급)"
-                className="flex-1 min-w-0 text-xs border border-neutral-200 rounded px-2 py-1.5 outline-none" />
-              <CommaInput key={`new-${incomeSources.length}`} value={srcAmount} onCommit={setSrcAmount} placeholder="금액"
-                className="w-32 text-right text-xs border border-neutral-200 rounded px-2 py-1.5 outline-none" />
-            </div>
-            <div className="flex items-center gap-1 text-[11px] text-neutral-400">
-              매월
-              <input type="number" min={1} max={31} value={srcDay} onChange={(e) => setSrcDay(Number(e.target.value) || 1)}
-                className="w-10 text-xs text-right border border-neutral-200 rounded px-1 py-0.5 outline-none" />
-              일 입금
-              <button className="ml-auto text-xs text-[color:var(--accent)]" onClick={addSource}>추가</button>
-            </div>
-          </div>
         </div>
 
         <button onClick={() => nav("/categories")}
@@ -113,6 +103,17 @@ export default function Settings() {
         </button>
         <input ref={fileRef} type="file" accept="application/json" hidden onChange={upload} />
       </div>
+
+      {editingSrc && (
+        <IncomeSourceEditSheet
+          title={editingSrc.id == null ? "고정 수입 추가" : "고정 수입 수정"}
+          initialName={editingSrc.name}
+          initialAmount={editingSrc.amount}
+          initialDay={editingSrc.day}
+          onClose={() => setEditingSrc(null)}
+          onSave={saveSource}
+        />
+      )}
     </>
   );
 }
