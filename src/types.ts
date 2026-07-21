@@ -60,6 +60,7 @@ export interface Card {
   paymentDay: number;      // 1-31 (신용)
   cycleStartDay: number;   // 1-31 (신용)
   paymentMonthOffset: number; // 창 종료월 + N 의 결제일 (신용, 보통 1)
+  bankAccount?: string;    // 결제 통장/은행 (자유 입력)
 }
 
 export interface Profile {

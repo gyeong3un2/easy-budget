@@ -5,6 +5,23 @@ export interface CardBill {
   nextPaymentDate: string | null;
   billAmount: number;    // pending + prefunded (paid 제외)
   needToDeposit: number; // pending 만
+  items: Transaction[];  // 이번 청구 창에 속한 거래(신용카드만, 결제일 기준 정렬 아님)
+}
+
+// 결제일이 임박(withinDays 이내)하고 아직 통장에 넣을 돈이 남은 신용카드 알림.
+export interface CardAlert { card: Card; bill: CardBill; daysLeft: number; }
+export function upcomingCardAlerts(cards: Card[], allTxs: Transaction[], today: Date, withinDays = 3): CardAlert[] {
+  const t0 = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+  const alerts: CardAlert[] = [];
+  for (const c of cards) {
+    if (c.type !== "credit") continue;
+    const bill = cardBill(c, allTxs, today);
+    if (!bill.nextPaymentDate || bill.needToDeposit <= 0) continue;
+    const pay = parse(bill.nextPaymentDate);
+    const days = Math.round((new Date(pay.getFullYear(), pay.getMonth(), pay.getDate()).getTime() - t0) / 86400000);
+    if (days >= 0 && days <= withinDays) alerts.push({ card: c, bill, daysLeft: days });
+  }
+  return alerts;
 }
 
 function iso(d: Date): string {
@@ -39,7 +56,7 @@ export function cardBill(card: Card, allTxs: Transaction[], today: Date): CardBi
     .reduce((s, t) => s + t.amount, 0);
 
   if (card.type === "check") {
-    return { monthlyUsage, nextPaymentDate: null, billAmount: 0, needToDeposit: 0 };
+    return { monthlyUsage, nextPaymentDate: null, billAmount: 0, needToDeposit: 0, items: [] };
   }
 
   // 오늘이 속한 사용기간 창 = 지금 쌓이는 청구서. 그 창의 결제일이 "다음 결제예정".
@@ -50,7 +67,7 @@ export function cardBill(card: Card, allTxs: Transaction[], today: Date): CardBi
     (w) => today.getTime() >= w.start.getTime() && today.getTime() <= w.end.getTime(),
   );
 
-  if (!current) return { monthlyUsage, nextPaymentDate: null, billAmount: 0, needToDeposit: 0 };
+  if (!current) return { monthlyUsage, nextPaymentDate: null, billAmount: 0, needToDeposit: 0, items: [] };
 
   const inWindow = txs.filter((t) => {
     const d = parse(t.date);
@@ -63,5 +80,5 @@ export function cardBill(card: Card, allTxs: Transaction[], today: Date): CardBi
     .filter((t) => (t.settlement ?? "pending") === "pending")
     .reduce((s, t) => s + t.amount, 0);
 
-  return { monthlyUsage, nextPaymentDate: iso(current.paymentDate), billAmount, needToDeposit };
+  return { monthlyUsage, nextPaymentDate: iso(current.paymentDate), billAmount, needToDeposit, items: inWindow };
 }
