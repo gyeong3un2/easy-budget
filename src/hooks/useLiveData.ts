@@ -34,8 +34,10 @@ export function useCurrentLedgerId(): string | null {
   return id;
 }
 
-// 특정 테이블을 현재 가계부로 필터링해 구독하는 범용 훅
-function useTable<T>(table: string, ledgerId: string | null, orderCol?: string, orderAsc = true): T[] {
+// 특정 테이블을 현재 가계부로 필터링해 읽는 범용 훅.
+// realtime=true 일 때만 websocket 채널을 연다. 나머지는 로컬 저장(datachange) +
+// 화면 복귀(visibilitychange) 시 refetch 로 충분해 채널을 열지 않는다.
+function useTable<T>(table: string, ledgerId: string | null, orderCol?: string, orderAsc = true, realtime = false): T[] {
   const [rows, setRows] = useState<T[]>([]);
   useEffect(() => {
     if (!ledgerId) { setRows([]); return; }
@@ -48,19 +50,21 @@ function useTable<T>(table: string, ledgerId: string | null, orderCol?: string, 
     };
     fetchRows();
     // 채널 이름은 구독마다 고유해야 함(같은 테이블을 여러 컴포넌트가 구독하면 이름 충돌로 크래시)
-    const ch = supabase.channel(`${table}:${ledgerId}:${crypto.randomUUID()}`)
-      .on("postgres_changes", { event: "*", schema: "public", table, filter: `ledgerId=eq.${ledgerId}` }, fetchRows)
-      .subscribe();
+    const ch = realtime
+      ? supabase.channel(`${table}:${ledgerId}:${crypto.randomUUID()}`)
+          .on("postgres_changes", { event: "*", schema: "public", table, filter: `ledgerId=eq.${ledgerId}` }, fetchRows)
+          .subscribe()
+      : null;
     const onFocus = () => { if (document.visibilityState === "visible") fetchRows(); };
     window.addEventListener("datachange", fetchRows);
     document.addEventListener("visibilitychange", onFocus);
     return () => {
       alive = false;
-      supabase.removeChannel(ch);
+      if (ch) supabase.removeChannel(ch);
       window.removeEventListener("datachange", fetchRows);
       document.removeEventListener("visibilitychange", onFocus);
     };
-  }, [table, ledgerId, orderCol, orderAsc]);
+  }, [table, ledgerId, orderCol, orderAsc, realtime]);
   return rows;
 }
 
@@ -85,11 +89,11 @@ export function useLedgers(): Ledger[] {
       if (alive) setRows((data as Ledger[]) ?? []);
     };
     fetchRows();
-    const ch = supabase.channel(`ledgers:${crypto.randomUUID()}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "ledgers" }, fetchRows)
-      .subscribe();
+    // 가계부 목록 변경은 드물고 내 작업은 datachange로 즉시 반영되므로 realtime 채널 없이 refetch만
+    const onFocus = () => { if (document.visibilityState === "visible") fetchRows(); };
     window.addEventListener("datachange", fetchRows);
-    return () => { alive = false; supabase.removeChannel(ch); window.removeEventListener("datachange", fetchRows); };
+    document.addEventListener("visibilitychange", onFocus);
+    return () => { alive = false; window.removeEventListener("datachange", fetchRows); document.removeEventListener("visibilitychange", onFocus); };
   }, []);
   return rows;
 }
@@ -120,19 +124,19 @@ export function useLedgerMeta(): Record<string, LedgerMeta> {
       if (alive) setMeta(m);
     };
     fetchMeta();
-    const ch = supabase.channel(`ledgermeta:${crypto.randomUUID()}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "ledger_members" }, fetchMeta)
-      .on("postgres_changes", { event: "*", schema: "public", table: "join_requests" }, fetchMeta)
-      .subscribe();
+    // 전환 시트는 열 때마다 새로 마운트되어 fetch 되므로 realtime 채널 없이 datachange/포커스 refetch만
+    const onFocus = () => { if (document.visibilityState === "visible") fetchMeta(); };
     window.addEventListener("datachange", fetchMeta);
-    return () => { alive = false; supabase.removeChannel(ch); window.removeEventListener("datachange", fetchMeta); };
+    document.addEventListener("visibilitychange", onFocus);
+    return () => { alive = false; window.removeEventListener("datachange", fetchMeta); document.removeEventListener("visibilitychange", onFocus); };
   }, [uid]);
   return meta;
 }
 
 export function useTransactions() {
   const id = useCurrentLedgerId();
-  return useTable<Transaction>("transactions", id, "date", false);
+  // 공유 가계부에서 상대가 입력한 지출을 즉시 반영해야 하므로 유일하게 realtime 유지
+  return useTable<Transaction>("transactions", id, "date", false, true);
 }
 export function useCards() {
   const id = useCurrentLedgerId();
