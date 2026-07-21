@@ -3,11 +3,13 @@ import { useNavigate } from "react-router-dom";
 import { useTransactions, useCurrentLedger, useCategories, useIncomeSources } from "../hooks/useLiveData";
 import { monthlyTotal, topCategories, incomeRatio, monthlyIncomeSum } from "../lib/aggregate";
 import LedgerSwitcher from "../components/LedgerSwitcher";
+import QuickAddSheet from "../components/QuickAddSheet";
 import Header from "../components/Header";
 
 export default function Home() {
   const nav = useNavigate();
   const [switcherOpen, setSwitcherOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
   const txs = useTransactions();
   const ledger = useCurrentLedger();
   const incomeSources = useIncomeSources();
@@ -23,6 +25,7 @@ export default function Home() {
   const ratio = incomeRatio(spent, income);
   const top = topCategories(txs, y, m, 3);
   const recent = txs.slice(0, 5);
+  const isEmpty = txs.length === 0 && income === 0;
   const categories = useCategories();
   const iconOf = (name: string) => categories.find((c) => c.name === name)?.icon ?? "dots";
 
@@ -38,6 +41,21 @@ export default function Home() {
       <div className="p-4">
         {switcherOpen && <LedgerSwitcher onClose={() => setSwitcherOpen(false)} />}
 
+        {isEmpty ? (
+          <div className="text-center pt-16 pb-10">
+            <div className="rounded-2xl bg-[color:var(--bg-accent)] flex items-center justify-center mx-auto mb-4" style={{ width: 60, height: 60 }}>
+              <i className="ti ti-pencil-plus text-[30px] text-[color:var(--accent)]" aria-hidden="true" />
+            </div>
+            <p className="text-[17px] font-medium mb-1.5">첫 지출을 기록해볼까요?</p>
+            <p className="text-[13px] text-neutral-500 leading-relaxed mb-6">아직 이번 달 기록이 없어요.<br />“스벅 5천”처럼 편하게 적으면 자동으로 분류돼요.</p>
+            <button onClick={() => setAddOpen(true)}
+              className="inline-flex items-center justify-center gap-1.5 bg-[color:var(--accent)] text-white rounded-xl px-6 py-3 text-sm font-medium">
+              <i className="ti ti-plus text-base" aria-hidden="true" /> 지출 추가
+            </button>
+            <p className="text-[12px] text-neutral-400 mt-5">고정 수입은 설정에서, 가계부 전환·초대는 상단 이름에서.</p>
+          </div>
+        ) : (
+        <>
         <div className="bg-white border border-neutral-200 rounded-xl p-5 text-center">
         <p className="text-[13px] text-neutral-500">이번 달 쓴 돈</p>
         <p className="text-3xl font-medium tracking-tight">{spent.toLocaleString()}<span className="text-lg text-neutral-500">원</span></p>
@@ -97,7 +115,10 @@ export default function Home() {
             </button>
           )}
         </div>
+        </>
+        )}
       </div>
+      {addOpen && <QuickAddSheet onClose={() => setAddOpen(false)} />}
     </>
   );
 }

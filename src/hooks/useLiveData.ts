@@ -3,6 +3,22 @@ import { supabase } from "../lib/supabase";
 import { getCurrentLedgerId, setCurrentLedger, getLedger, ensureLedger, getMyProfile } from "../lib/api";
 import { Ledger, Transaction, Card, Category, LedgerMember, JoinRequest, IncomeSource } from "../types";
 
+// App 게이팅용: 가계부 해석 완료 여부(ready)와 현재 가계부 id. 로그인 유저가 바뀌면 재해석.
+export function useLedgerGate(userId: string | undefined): { ready: boolean; id: string | null } {
+  const [ready, setReady] = useState(false);
+  const [id, setId] = useState<string | null>(getCurrentLedgerId());
+  useEffect(() => {
+    if (!userId) { setReady(false); return; }
+    let alive = true;
+    setReady(false);
+    ensureLedger().then((lid) => { if (alive) { setId(lid); setReady(true); } });
+    const onChange = () => { if (alive) setId(getCurrentLedgerId()); };
+    window.addEventListener("ledgerchange", onChange);
+    return () => { alive = false; window.removeEventListener("ledgerchange", onChange); };
+  }, [userId]);
+  return { ready, id };
+}
+
 // 현재 가계부 id (localStorage). 로그인 후 최초 진입 시 ensureLedger로 보장.
 export function useCurrentLedgerId(): string | null {
   const [id, setId] = useState<string | null>(getCurrentLedgerId());

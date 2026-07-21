@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Routes, Route } from "react-router-dom";
 import { useAuth } from "./lib/auth";
-import { useApprovedJoinRedirect } from "./hooks/useLiveData";
+import { useApprovedJoinRedirect, useLedgerGate } from "./hooks/useLiveData";
 import Login from "./screens/Login";
+import Onboarding from "./screens/Onboarding";
 import BottomNav from "./components/BottomNav";
 import QuickAddSheet from "./components/QuickAddSheet";
 import Home from "./screens/Home";
@@ -16,8 +17,11 @@ export default function App() {
   const { session, loading, recovery } = useAuth();
   const [sheetOpen, setSheetOpen] = useState(false);
   useApprovedJoinRedirect();
+  const gate = useLedgerGate(session?.user?.id);
   if (loading) return <div className="min-h-screen" />;
   if (!session || recovery) return <Login />;
+  if (!gate.ready) return <div className="min-h-screen" />;
+  if (!gate.id) return <Onboarding />;
   return (
     <div className="max-w-md mx-auto min-h-screen pb-20">
       <Routes>

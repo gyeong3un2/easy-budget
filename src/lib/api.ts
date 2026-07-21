@@ -1,6 +1,6 @@
 import { supabase } from "./supabase";
 import { Transaction, CategoryRule, Ledger, Card, LedgerMember, JoinRequest, Category, IncomeSource } from "../types";
-import { DEFAULT_RULES, DEFAULT_CATEGORIES, DEFAULT_LEDGER_NAME } from "./defaults";
+import { DEFAULT_RULES, DEFAULT_CATEGORIES } from "./defaults";
 
 const CUR_KEY = "sb.currentLedgerId";
 
@@ -46,13 +46,6 @@ export async function deleteLedger(id: string) {
   await supabase.from("ledgers").delete().eq("id", id); touch(); // 하위는 on delete cascade
 }
 
-// 로그인 후 최초 진입 시 가계부가 없으면 기본 가계부 생성, 현재 가계부 보장.
-// 여러 훅이 동시에 호출해도 기본 가계부가 중복 생성되지 않도록 in-flight 프로미스를 공유.
-let ensuring: Promise<string> | null = null;
-export function ensureLedger(): Promise<string> {
-  if (!ensuring) ensuring = _ensureLedger();
-  return ensuring;
-}
 // 이메일 인증 후 첫 진입 시 profiles 행 보장 (ledgers.ownerId FK 대상).
 // 최초 생성 시에만 가입 시 넣은 이름을 반영 — 기존 name을 null로 덮지 않도록 insert-if-absent.
 export async function ensureProfile() {
@@ -73,22 +66,21 @@ export async function updateMyName(name: string) {
   const { data: { user } } = await supabase.auth.getUser();
   if (user) await supabase.from("profiles").update({ name: name.trim() }).eq("id", user.id);
 }
-async function _ensureLedger(): Promise<string> {
+// 로그인 후 현재 가계부를 보장(자동 생성하지 않음). 가계부가 하나도 없으면 null → 온보딩.
+export async function ensureLedger(): Promise<string | null> {
   await ensureProfile();
   const ledgers = await listLedgers();
-  let id = getCurrentLedgerId();
-  if (ledgers.length === 0) {
-    id = await createLedger(DEFAULT_LEDGER_NAME);
-    setCurrentLedger(id);
-  } else if (!id || !ledgers.some((l) => l.id === id)) {
-    id = ledgers[0].id!;
-    setCurrentLedger(id);
+  const id = getCurrentLedgerId();
+  if (ledgers.length === 0) { localStorage.removeItem(CUR_KEY); return null; }
+  if (!id || !ledgers.some((l) => l.id === id)) {
+    const first = ledgers[0].id!;
+    setCurrentLedger(first);
+    return first;
   }
-  return id!;
+  return id;
 }
-// 로그아웃 시 캐시/현재 가계부 초기화 (다른 계정으로 로그인 대비)
+// 로그아웃 시 현재 가계부 초기화 (다른 계정으로 로그인 대비)
 export function resetLedgerCache() {
-  ensuring = null;
   localStorage.removeItem(CUR_KEY);
 }
 
