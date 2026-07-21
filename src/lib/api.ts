@@ -26,6 +26,7 @@ export async function getLedger(id: string): Promise<Ledger | undefined> {
 }
 export async function createLedger(name: string): Promise<string> {
   const { data: { user } } = await supabase.auth.getUser();
+  await ensureProfile(); // ledgers.ownerId FK 대상(profiles) 보장 — 세션 타이밍과 무관하게
   const { data, error } = await supabase.from("ledgers")
     .insert({ name, ownerId: user!.id }).select("id").single();
   if (error) throw error;
@@ -54,7 +55,8 @@ export async function ensureProfile() {
   const { data: existing } = await supabase.from("profiles").select("id").eq("id", user.id).maybeSingle();
   if (existing) return;
   const name = (user.user_metadata as { name?: string })?.name ?? null;
-  await supabase.from("profiles").insert({ id: user.id, name });
+  const { error } = await supabase.from("profiles").upsert({ id: user.id, name }, { onConflict: "id" });
+  if (error) throw error;
 }
 export async function getMyProfile(): Promise<{ id: string; name: string | null; email: string | null }> {
   const { data: { user } } = await supabase.auth.getUser();
