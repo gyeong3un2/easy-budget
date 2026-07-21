@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { useTransactions, useCategories, useIncomeSources, useMembers } from "../hooks/useLiveData";
+import { useTransactions, useCategories, useIncomeSources, useMembers, useCards } from "../hooks/useLiveData";
 import { dayTotals, monthlyTotal, monthlyIncomeSum } from "../lib/aggregate";
 import { abbrevKRW } from "../lib/format";
 import QuickAddSheet from "../components/QuickAddSheet";
@@ -34,6 +34,8 @@ export default function Calendar() {
   const daysInMonth = new Date(y, m, 0).getDate();
   const categories = useCategories();
   const members = useMembers();
+  const cards = useCards();
+  const cardName = (id?: string) => cards.find((c) => c.id === id)?.name;
   const iconOf = (name: string) => categories.find((c) => c.name === name)?.icon ?? "dots";
   const nick = (id: string) => members.find((m) => m.id === id)?.nickname ?? "(나간 멤버)";
   const participantsLabel = (ids?: string[]) => (ids ?? []).map(nick).join("·");
@@ -126,6 +128,9 @@ export default function Calendar() {
             <button key={t.id} className="w-full flex items-center gap-2 py-1.5 text-sm text-left" onClick={() => setEditTx(t)}>
               <i className={`ti ti-${t.kind === "income" ? "cash" : iconOf(t.category)} text-base ${t.kind === "income" ? "text-[color:var(--accent)]" : "text-neutral-500"}`} aria-hidden="true" />
               <span className="flex-1">{t.description || t.category}
+                {cardName(t.cardId) && (
+                  <span className="text-[10px] text-neutral-400"> · <i className="ti ti-credit-card text-[10px]" aria-hidden="true" /> {cardName(t.cardId)}</span>
+                )}
                 {t.kind !== "income" && participantsLabel(t.participantMemberIds) && (
                   <span className="text-[10px] text-neutral-400"> · {participantsLabel(t.participantMemberIds)}</span>
                 )}

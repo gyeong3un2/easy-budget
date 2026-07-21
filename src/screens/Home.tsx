@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useTransactions, useCurrentLedger, useCategories, useIncomeSources } from "../hooks/useLiveData";
+import { useTransactions, useCurrentLedger, useCategories, useIncomeSources, useCards } from "../hooks/useLiveData";
 import { monthlyTotal, topCategories, incomeRatio, monthlyIncomeSum } from "../lib/aggregate";
 import LedgerSwitcher from "../components/LedgerSwitcher";
 import QuickAddSheet from "../components/QuickAddSheet";
@@ -28,6 +28,8 @@ export default function Home() {
   const isEmpty = txs.length === 0 && income === 0;
   const categories = useCategories();
   const iconOf = (name: string) => categories.find((c) => c.name === name)?.icon ?? "dots";
+  const cards = useCards();
+  const cardName = (id?: string) => cards.find((c) => c.id === id)?.name;
 
   return (
     <>
@@ -102,7 +104,8 @@ export default function Home() {
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-sm truncate">{t.description || t.category}</p>
-                <p className="text-[11px] text-neutral-400">{t.date.slice(5)} · {t.category}</p>
+                <p className="text-[11px] text-neutral-400">{t.date.slice(5)} · {t.category}
+                  {cardName(t.cardId) && <> · <i className="ti ti-credit-card text-[10px]" aria-hidden="true" /> {cardName(t.cardId)}</>}</p>
               </div>
               <span className={`text-sm font-medium ${t.kind === "income" ? "text-[color:var(--accent)]" : ""}`}>
                 {t.kind === "income" ? "+" : "-"}{t.amount.toLocaleString()}

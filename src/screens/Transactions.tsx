@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useTransactions, useMembers, useMyMembership, useCategories } from "../hooks/useLiveData";
+import { useTransactions, useMembers, useMyMembership, useCategories, useCards } from "../hooks/useLiveData";
 import { deleteTransaction } from "../lib/api";
 import { Transaction } from "../types";
 import QuickAddSheet from "../components/QuickAddSheet";
@@ -12,6 +12,8 @@ export default function Transactions() {
   const members = useMembers();
   const mine = useMyMembership();
   const categories = useCategories();
+  const cards = useCards();
+  const cardName = (id?: string) => cards.find((c) => c.id === id)?.name;
   const [q, setQ] = useState("");
   const [editTx, setEditTx] = useState<Transaction | null>(null);
   const [payerFilter, setPayerFilter] = useState<string>("all");
@@ -58,7 +60,9 @@ export default function Transactions() {
               </div>
               <button className="flex-1 text-left" onClick={() => setEditTx(t)}>
                 <p className="text-sm">{t.description || "(내용 없음)"} <span className="text-[10px] text-neutral-400">· {participantsLabel(t)}</span></p>
-                <span className="text-[11px] text-neutral-500">{t.category}{t.createdBy && <span className="text-neutral-400"> · 입력 {nick(t.createdBy)}</span>}</span>
+                <span className="text-[11px] text-neutral-500">{t.category}
+                  {cardName(t.cardId) && <span className="text-neutral-400"> · <i className="ti ti-credit-card text-[10px]" aria-hidden="true" /> {cardName(t.cardId)}</span>}
+                  {t.createdBy && <span className="text-neutral-400"> · 입력 {nick(t.createdBy)}</span>}</span>
               </button>
               <span className={`text-sm font-medium ${t.kind === "income" ? "text-[color:var(--accent)]" : ""}`}>
                 {t.kind === "income" ? "+" : "-"}{t.amount.toLocaleString()}
