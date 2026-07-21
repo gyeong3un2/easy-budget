@@ -4,7 +4,8 @@ import {
   getCurrentLedgerId, addMember, deleteMember,
   addIncomeSource, updateIncomeSource, deleteIncomeSource,
 } from "../lib/api";
-import { useMembers, useIncomeSources } from "../hooks/useLiveData";
+import { useMembers, useIncomeSources, useMyProfile } from "../hooks/useLiveData";
+import { updateMyName } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import Header from "../components/Header";
 import IncomeSourceEditSheet from "../components/IncomeSourceEditSheet";
@@ -16,6 +17,7 @@ export default function Settings() {
   const { signOut } = useAuth();
   const members = useMembers();
   const incomeSources = useIncomeSources();
+  const me = useMyProfile();
   const [memberName, setMemberName] = useState("");
   const [editingSrc, setEditingSrc] = useState<EditingSrc>(null);
 
@@ -33,6 +35,20 @@ export default function Settings() {
     <>
       <Header title="설정" />
       <div className="p-4">
+        <div className="bg-white border border-neutral-200 rounded-xl p-4 mb-3">
+          <p className="text-[11px] text-neutral-500 mb-2">내 계정</p>
+          <div className="flex items-center gap-2 mb-1.5">
+            <span className="text-[11px] text-neutral-400 w-10">이름</span>
+            <input key={me.id} defaultValue={me.name ?? ""} placeholder="이름"
+              className="flex-1 text-sm outline-none border-b border-transparent focus:border-neutral-300"
+              onBlur={(e) => e.target.value.trim() && updateMyName(e.target.value)} />
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] text-neutral-400 w-10">이메일</span>
+            <span className="flex-1 text-sm text-neutral-500">{me.email}</span>
+          </div>
+        </div>
+
         <div className="bg-white border border-neutral-200 rounded-xl overflow-hidden mb-3">
           <div className="flex items-center justify-between px-3 py-2.5 border-b border-neutral-200">
             <span className="text-[11px] text-neutral-500">고정 수입 (매월)</span>

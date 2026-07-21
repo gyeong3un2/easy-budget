@@ -11,6 +11,7 @@ const PRIMARY = "w-full bg-[color:var(--accent)] disabled:opacity-40 text-white 
 export default function Login() {
   const { signIn, signUp, sendReset, recovery, updatePassword, resendConfirmation } = useAuth();
   const [mode, setMode] = useState<Mode>("login");
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [pw, setPw] = useState("");
   const [pw2, setPw2] = useState("");
@@ -102,12 +103,12 @@ export default function Login() {
   }
 
   const isSignup = mode === "signup";
-  const canSubmit = !!email && pw.length >= 8 && (!isSignup || pw === pw2);
+  const canSubmit = !!email && pw.length >= 8 && (!isSignup || (pw === pw2 && !!name.trim()));
 
   async function submit() {
     if (isSignup) {
       await run(async () => {
-        const loggedIn = await signUp(email, pw);
+        const loggedIn = await signUp(email, pw, name);
         if (!loggedIn) { setPw(""); setPw2(""); setMode("sent"); }
       });
     } else {
@@ -119,6 +120,10 @@ export default function Login() {
     <div className="max-w-md mx-auto min-h-screen flex flex-col justify-center p-6">
       <p className="text-[22px] font-medium mb-1">가계부</p>
       <p className="text-sm text-neutral-500 mb-6">{isSignup ? "회원가입" : "이메일로 로그인해요"}</p>
+
+      {isSignup && (
+        <input className={`${INPUT} mb-2.5`} value={name} onChange={(e) => setName(e.target.value)} placeholder="이름 (표시 이름)" />
+      )}
 
       <input className={`${INPUT} mb-2.5`} type="email" autoCapitalize="none" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="이메일" />
 
@@ -159,7 +164,7 @@ export default function Login() {
         {isSignup ? "가입하기" : "로그인"}
       </button>
       <button className="text-xs text-neutral-500 mt-3.5 mx-auto"
-        onClick={() => { setMode(isSignup ? "login" : "signup"); setErr(""); setMsg(""); setPw(""); setPw2(""); }}>
+        onClick={() => { setMode(isSignup ? "login" : "signup"); setErr(""); setMsg(""); setPw(""); setPw2(""); setName(""); }}>
         {isSignup ? "이미 계정이 있나요? 로그인" : "처음이신가요? 회원가입"}
       </button>
     </div>

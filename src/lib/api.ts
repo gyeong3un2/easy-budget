@@ -50,10 +50,25 @@ export function ensureLedger(): Promise<string> {
   if (!ensuring) ensuring = _ensureLedger();
   return ensuring;
 }
-// 이메일 인증 후 첫 진입 시 profiles 행 보장 (ledgers.ownerId FK 대상)
-async function ensureProfile() {
+// 이메일 인증 후 첫 진입 시 profiles 행 보장 (ledgers.ownerId FK 대상).
+// 최초 생성 시에만 가입 시 넣은 이름을 반영 — 기존 name을 null로 덮지 않도록 insert-if-absent.
+export async function ensureProfile() {
   const { data: { user } } = await supabase.auth.getUser();
-  if (user) await supabase.from("profiles").upsert({ id: user.id }, { onConflict: "id" });
+  if (!user) return;
+  const { data: existing } = await supabase.from("profiles").select("id").eq("id", user.id).maybeSingle();
+  if (existing) return;
+  const name = (user.user_metadata as { name?: string })?.name ?? null;
+  await supabase.from("profiles").insert({ id: user.id, name });
+}
+export async function getMyProfile(): Promise<{ id: string; name: string | null; email: string | null }> {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { id: "", name: null, email: null };
+  const { data } = await supabase.from("profiles").select("name").eq("id", user.id).maybeSingle();
+  return { id: user.id, name: data?.name ?? null, email: user.email ?? null };
+}
+export async function updateMyName(name: string) {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (user) await supabase.from("profiles").update({ name: name.trim() }).eq("id", user.id);
 }
 async function _ensureLedger(): Promise<string> {
   await ensureProfile();

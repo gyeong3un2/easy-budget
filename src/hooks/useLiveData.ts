@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
-import { getCurrentLedgerId, getLedger, ensureLedger } from "../lib/api";
+import { getCurrentLedgerId, getLedger, ensureLedger, getMyProfile } from "../lib/api";
 import { Ledger, Transaction, Card, Category, Member, IncomeSource } from "../types";
 
 // 현재 가계부 id (localStorage). 로그인 후 최초 진입 시 ensureLedger로 보장.
@@ -91,6 +91,11 @@ export function useCategories() {
 export function useMembers() {
   const id = useCurrentLedgerId();
   return useTable<Member>("members", id);
+}
+export function useMyProfile() {
+  const [p, setP] = useState<{ id: string; name: string | null; email: string | null }>({ id: "", name: null, email: null });
+  useEffect(() => { let a = true; getMyProfile().then((v) => { if (a) setP(v); }); return () => { a = false; }; }, []);
+  return p;
 }
 export function useIncomeSources() {
   const id = useCurrentLedgerId();

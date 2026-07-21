@@ -11,7 +11,7 @@ type AuthValue = {
   loading: boolean;
   recovery: boolean; // 재설정 링크로 들어와 새 비밀번호를 정해야 하는 상태
   signIn: (email: string, password: string) => Promise<void>;
-  signUp: (email: string, password: string) => Promise<boolean>; // true = 즉시 로그인됨(이메일확인 OFF)
+  signUp: (email: string, password: string, name: string) => Promise<boolean>; // true = 즉시 로그인됨(이메일확인 OFF)
   signOut: () => Promise<void>;
   sendReset: (email: string) => Promise<void>;
   updatePassword: (password: string) => Promise<void>;
@@ -44,9 +44,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  async function signUp(email: string, password: string): Promise<boolean> {
+  async function signUp(email: string, password: string, name: string): Promise<boolean> {
     const { data, error } = await supabase.auth.signUp({
-      email: email.trim(), password, options: { emailRedirectTo: redirectUrl },
+      email: email.trim(), password,
+      options: { emailRedirectTo: redirectUrl, data: { name: name.trim() } },
     });
     if (error) {
       const m = error.message.toLowerCase();
