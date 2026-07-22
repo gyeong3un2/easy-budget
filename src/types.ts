@@ -69,6 +69,7 @@ export interface Installment {
   months: number;
   startDate: string; // yyyy-mm-dd 첫 납입일
   category: string;
+  cardId?: string;   // 자동이체 출금처(카드)
 }
 
 export interface Card {

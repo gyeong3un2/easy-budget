@@ -1,7 +1,7 @@
 import { useState } from "react";
 import CommaInput from "./CommaInput";
 import ChipSelect from "./ChipSelect";
-import { useCategories } from "../hooks/useLiveData";
+import { useCategories, useCards } from "../hooks/useLiveData";
 import { installmentChargeDate } from "../lib/installments";
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -9,16 +9,18 @@ const today = () => new Date().toISOString().slice(0, 10);
 // 할부 등록/수정 시트 (이름 · 총액 · 개월 · 첫 결제일 · 카테고리)
 export default function InstallmentEditSheet({ title = "할부 추가", initial, onClose, onSave }: {
   title?: string;
-  initial?: { name: string; total: number; months: number; startDate: string; category: string };
+  initial?: { name: string; total: number; months: number; startDate: string; category: string; cardId?: string };
   onClose: () => void;
-  onSave: (f: { name: string; total: number; months: number; startDate: string; category: string }) => void | Promise<void>;
+  onSave: (f: { name: string; total: number; months: number; startDate: string; category: string; cardId?: string }) => void | Promise<void>;
 }) {
   const categories = useCategories();
+  const cards = useCards();
   const [name, setName] = useState(initial?.name ?? "");
   const [total, setTotal] = useState(initial?.total ?? 0);
   const [months, setMonths] = useState(initial?.months ?? 3);
   const [startDate, setStartDate] = useState(initial?.startDate ?? today());
   const [category, setCategory] = useState(initial?.category ?? "");
+  const [cardId, setCardId] = useState<string | undefined>(initial?.cardId);
   const cat = category || categories[0]?.name || "기타";
   const valid = name.trim() && total > 0 && months >= 2;
   const monthly = months >= 1 ? Math.round(total / months) : 0;
@@ -62,11 +64,21 @@ export default function InstallmentEditSheet({ title = "할부 추가", initial,
           </>
         )}
 
+        {cards.length > 0 && (
+          <>
+            <label className="block text-[11px] text-neutral-400 mb-1">자동이체 출금처</label>
+            <div className="mb-3">
+              <ChipSelect options={cards.map((c) => ({ id: c.id!, label: c.name, icon: "credit-card" }))}
+                isActive={(id) => id === cardId} onPick={(id) => setCardId((cur) => (cur === id ? undefined : id))} />
+            </div>
+          </>
+        )}
+
         <div className="bg-[color:var(--bg-accent)] rounded-xl p-2.5 text-center text-[12px] text-[color:var(--accent)] mb-3">
           월 {monthly.toLocaleString()}원 · {endLabel} 종료
         </div>
 
-        <button onClick={() => { if (valid) onSave({ name: name.trim(), total, months, startDate, category: cat }); }} disabled={!valid}
+        <button onClick={() => { if (valid) onSave({ name: name.trim(), total, months, startDate, category: cat, cardId }); }} disabled={!valid}
           className="w-full flex items-center justify-center gap-1.5 bg-[color:var(--accent)] disabled:opacity-40 text-white rounded-xl py-3 text-sm font-medium">
           <i className="ti ti-check text-lg" aria-hidden="true" /> 저장
         </button>

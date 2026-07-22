@@ -57,7 +57,7 @@ export default function QuickAddSheet({ onClose, initialDate }: { onClose: () =>
     const ledgerId = getCurrentLedgerId();
     if (!ledgerId) return;
     if (!isIncome && installmentOn && months >= 2) {
-      await registerInstallment({ ledgerId, name: parsed.description, total: parsed.amount, months, startDate: date, category });
+      await registerInstallment({ ledgerId, name: parsed.description, total: parsed.amount, months, startDate: date, category, cardId });
       onClose();
       return;
     }

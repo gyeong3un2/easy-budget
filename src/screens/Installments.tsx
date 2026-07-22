@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useInstallments, useCategories } from "../hooks/useLiveData";
+import { useInstallments, useCategories, useCards } from "../hooks/useLiveData";
 import { getCurrentLedgerId, registerInstallment, updateInstallment, deleteInstallment } from "../lib/api";
 import { installmentPaidCount, isInstallmentChargedIn } from "../lib/installments";
 import { Installment } from "../types";
@@ -11,6 +11,8 @@ export default function Installments() {
   const nav = useNavigate();
   const insts = useInstallments();
   const categories = useCategories();
+  const cards = useCards();
+  const cardName = (id?: string) => cards.find((c) => c.id === id)?.name;
   const [editing, setEditing] = useState<Installment | "new" | null>(null);
   const now = new Date();
   const y = now.getFullYear();
@@ -46,7 +48,7 @@ export default function Installments() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm truncate">{it.name}{done && <span className="text-[10px] text-neutral-400"> · 완료</span>}</p>
-                    <p className="text-[11px] text-neutral-400">{paid}/{it.months}개월 · {it.startDate.slice(8)}일</p>
+                    <p className="text-[11px] text-neutral-400">{paid}/{it.months}개월 · {it.startDate.slice(8)}일{cardName(it.cardId) && ` · ${cardName(it.cardId)}`}</p>
                   </div>
                   <span className="text-sm font-medium">{it.monthlyAmount.toLocaleString()}</span>
                   <button aria-label="할부 수정" onClick={() => setEditing(it)}>
@@ -70,7 +72,7 @@ export default function Installments() {
           title={editing === "new" ? "할부 추가" : "할부 수정"}
           initial={editing === "new" ? undefined : {
             name: editing.name, total: editing.monthlyAmount * editing.months,
-            months: editing.months, startDate: editing.startDate, category: editing.category,
+            months: editing.months, startDate: editing.startDate, category: editing.category, cardId: editing.cardId,
           }}
           onClose={() => setEditing(null)}
           onSave={async (f) => {

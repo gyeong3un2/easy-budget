@@ -265,10 +265,10 @@ export async function deleteInstallment(id: string) {
 
 // 할부 수정: installment 갱신 + 기존 생성 거래를 지우고 새 값으로 재생성(할부=원본, 거래=파생).
 export async function updateInstallment(id: string, f: {
-  ledgerId: string; name: string; total: number; months: number; startDate: string; category: string;
+  ledgerId: string; name: string; total: number; months: number; startDate: string; category: string; cardId?: string;
 }): Promise<void> {
   const monthlyAmount = Math.round(f.total / f.months);
-  await supabase.from("installments").update({ name: f.name, monthlyAmount, months: f.months, startDate: f.startDate, category: f.category }).eq("id", id);
+  await supabase.from("installments").update({ name: f.name, monthlyAmount, months: f.months, startDate: f.startDate, category: f.category, cardId: f.cardId ?? null }).eq("id", id);
   await supabase.from("transactions").delete().eq("installmentId", id);
   await catchUpInstallments(f.ledgerId);
   touch();
@@ -281,6 +281,8 @@ export async function catchUpInstallments(ledgerId: string): Promise<void> {
   const insts = await listInstallments(ledgerId);
   if (insts.length === 0) return;
   const createdBy = await getMyMemberId(ledgerId);
+  const cards = await listCards(ledgerId);
+  const isCredit = (id?: string) => cards.find((c) => c.id === id)?.type === "credit";
   const { data } = await supabase.from("transactions")
     .select("installmentId,installmentSeq").eq("ledgerId", ledgerId).not("installmentId", "is", null);
   const bySeq = new Map<string, number[]>();
@@ -297,6 +299,7 @@ export async function catchUpInstallments(ledgerId: string): Promise<void> {
         description: `${it.name} (할부 ${seq}/${it.months})`, category: it.category,
         rawText: "", date: installmentChargeDate(it.startDate, seq),
         createdBy, participantMemberIds: [],
+        cardId: it.cardId, settlement: isCredit(it.cardId) ? "pending" : undefined,
         installmentId: it.id, installmentSeq: seq,
       });
     }
@@ -306,11 +309,11 @@ export async function catchUpInstallments(ledgerId: string): Promise<void> {
 
 // 할부 등록: installment 저장 + 즉시 밀린 회차 보충.
 export async function registerInstallment(f: {
-  ledgerId: string; name: string; total: number; months: number; startDate: string; category: string;
+  ledgerId: string; name: string; total: number; months: number; startDate: string; category: string; cardId?: string;
 }): Promise<string> {
   const monthlyAmount = Math.round(f.total / f.months);
   const { data } = await supabase.from("installments")
-    .insert({ ledgerId: f.ledgerId, name: f.name, monthlyAmount, months: f.months, startDate: f.startDate, category: f.category })
+    .insert({ ledgerId: f.ledgerId, name: f.name, monthlyAmount, months: f.months, startDate: f.startDate, category: f.category, cardId: f.cardId ?? null })
     .select("id").single();
   const id = (data as { id: string }).id;
   await catchUpInstallments(f.ledgerId);
