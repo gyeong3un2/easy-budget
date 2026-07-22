@@ -27,6 +27,10 @@ describe("chargedInMonth", () => {
     expect(chargedInMonth(s, 2027, 5)).toBe(true);
     expect(chargedInMonth(s, 2027, 1)).toBe(false);
   });
+  test("startDate/intervalMonths 없는 레거시 행은 크래시 없이 false", () => {
+    expect(chargedInMonth({ startDate: undefined } as unknown as Subscription, 2026, 7)).toBe(false);
+    expect(chargedInMonth({ startDate: "2026-01-01", intervalMonths: undefined } as unknown as Subscription, 2026, 7)).toBe(false);
+  });
 });
 
 describe("fixedTotalForMonth", () => {

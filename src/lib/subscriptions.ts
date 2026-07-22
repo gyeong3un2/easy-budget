@@ -2,6 +2,8 @@ import { Subscription } from "../types";
 
 // (year,month)에 이 항목이 청구되는가? startDate에서 intervalMonths씩 더한 달 중 하나면 true.
 export function chargedInMonth(sub: Subscription, year: number, month: number): boolean {
+  // 구 스키마(startDate/intervalMonths 없는 레거시 행)는 크래시 대신 청구 없음으로 처리.
+  if (!sub.startDate || !sub.intervalMonths) return false;
   const [sy, sm] = sub.startDate.split("-").map(Number);
   const diff = (year - sy) * 12 + (month - sm);
   return diff >= 0 && diff % sub.intervalMonths === 0;
