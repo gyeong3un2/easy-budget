@@ -50,6 +50,14 @@ export interface IncomeSource {
   day: number;     // 입금일 1-31
 }
 
+export interface Subscription {
+  id?: string;
+  ledgerId: string;
+  name: string;
+  amount: number;
+  day: number; // 결제일 1-31
+}
+
 export interface Card {
   id?: string;
   ledgerId: string;
