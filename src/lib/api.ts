@@ -1,7 +1,8 @@
 import { supabase } from "./supabase";
-import { Transaction, CategoryRule, Ledger, Card, LedgerMember, JoinRequest, Category, IncomeSource, Subscription } from "../types";
+import { Transaction, CategoryRule, Ledger, Card, LedgerMember, JoinRequest, Category, IncomeSource, Subscription, Installment } from "../types";
 import { DEFAULT_RULES, DEFAULT_CATEGORIES } from "./defaults";
 import { pickLedgerId } from "./ledgerPrefs";
+import { dueInstallmentSeqs, installmentChargeDate } from "./installments";
 
 const CUR_KEY = "sb.currentLedgerId";
 const DEF_KEY = "sb.defaultLedgerId";
@@ -245,4 +246,62 @@ export async function updateSubscription(id: string, patch: Partial<Subscription
 }
 export async function deleteSubscription(id: string) {
   await supabase.from("subscriptions").delete().eq("id", id); touch();
+}
+
+export async function getMyMemberId(ledgerId: string): Promise<string | undefined> {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return undefined;
+  const { data } = await supabase.from("ledger_members").select("id").eq("ledgerId", ledgerId).eq("userId", user.id).maybeSingle();
+  return data?.id;
+}
+
+export async function listInstallments(ledgerId: string): Promise<Installment[]> {
+  const { data } = await supabase.from("installments").select("*").eq("ledgerId", ledgerId);
+  return data ?? [];
+}
+export async function deleteInstallment(id: string) {
+  await supabase.from("installments").delete().eq("id", id); touch();
+}
+
+// 부팅/등록 시: 모든 할부의 밀린 회차 거래를 멱등 생성.
+export async function catchUpInstallments(ledgerId: string): Promise<void> {
+  const now = new Date();
+  const y = now.getFullYear(), m = now.getMonth() + 1;
+  const insts = await listInstallments(ledgerId);
+  if (insts.length === 0) return;
+  const createdBy = await getMyMemberId(ledgerId);
+  const { data } = await supabase.from("transactions")
+    .select("installmentId,installmentSeq").eq("ledgerId", ledgerId).not("installmentId", "is", null);
+  const bySeq = new Map<string, number[]>();
+  for (const r of (data ?? []) as { installmentId: string; installmentSeq: number }[]) {
+    const arr = bySeq.get(r.installmentId) ?? [];
+    arr.push(r.installmentSeq);
+    bySeq.set(r.installmentId, arr);
+  }
+  const rows: Omit<Transaction, "id" | "createdAt">[] = [];
+  for (const it of insts) {
+    for (const seq of dueInstallmentSeqs(it.startDate, it.months, bySeq.get(it.id!) ?? [], y, m)) {
+      rows.push({
+        ledgerId, kind: "expense", amount: it.monthlyAmount,
+        description: `${it.name} (할부 ${seq}/${it.months})`, category: it.category,
+        rawText: "", date: installmentChargeDate(it.startDate, seq),
+        createdBy, participantMemberIds: [],
+        installmentId: it.id, installmentSeq: seq,
+      });
+    }
+  }
+  if (rows.length) { await supabase.from("transactions").insert(rows); touch(); }
+}
+
+// 할부 등록: installment 저장 + 즉시 밀린 회차 보충.
+export async function registerInstallment(f: {
+  ledgerId: string; name: string; total: number; months: number; startDate: string; category: string;
+}): Promise<string> {
+  const monthlyAmount = Math.round(f.total / f.months);
+  const { data } = await supabase.from("installments")
+    .insert({ ledgerId: f.ledgerId, name: f.name, monthlyAmount, months: f.months, startDate: f.startDate, category: f.category })
+    .select("id").single();
+  const id = (data as { id: string }).id;
+  await catchUpInstallments(f.ledgerId);
+  return id;
 }
