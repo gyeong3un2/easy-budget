@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTransactions } from "../hooks/useLiveData";
 import { categoryBreakdown, monthlyTotal, topNWithRest } from "../lib/aggregate";
 import { Transaction } from "../types";
@@ -14,6 +14,8 @@ export default function CategoryDonutList({ year, month }: { year: number; month
   const txs = useTransactions();
   const [expanded, setExpanded] = useState<string | null>(null);
   const [detailTx, setDetailTx] = useState<Transaction | null>(null);
+  const [drawn, setDrawn] = useState(false);
+  useEffect(() => { const id = requestAnimationFrame(() => setDrawn(true)); return () => cancelAnimationFrame(id); }, []);
 
   const monthPrefix = `${year}-${pad(month)}`;
   const breakdown = categoryBreakdown(txs, year, month);
@@ -44,8 +46,9 @@ export default function CategoryDonutList({ year, month }: { year: number; month
         <svg viewBox="0 0 42 42" className="w-[78px] h-[78px] shrink-0">
           {arcs.map((a, i) => (
             <circle key={i} cx="21" cy="21" r="15.915" fill="none" stroke={a.color} strokeWidth="7"
-              pathLength={100} strokeDasharray={`${a.pct} ${100 - a.pct}`} strokeDashoffset={-a.offset}
-              transform="rotate(-90 21 21)" />
+              pathLength={100} strokeDasharray={drawn ? `${a.pct} ${100 - a.pct}` : "0 100"} strokeDashoffset={-a.offset}
+              transform="rotate(-90 21 21)"
+              style={{ transition: `stroke-dasharray ${((a.pct / 100) * 0.8).toFixed(3)}s linear ${((a.offset / 100) * 0.8).toFixed(3)}s` }} />
           ))}
         </svg>
         <div className="text-[11px] text-neutral-500">카테고리별<br /><b className="text-base text-neutral-900">{total.toLocaleString()}원</b></div>
