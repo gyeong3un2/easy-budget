@@ -7,7 +7,7 @@ import TxEditSheet from "./TxEditSheet";
 const SETTLE_LABEL: Record<Settlement, string> = { pending: "결제 예정", prefunded: "넣어둠", paid: "선결제" };
 const SETTLE_DOT: Record<Settlement, string> = { pending: "bg-neutral-300", prefunded: "bg-[color:var(--accent)]", paid: "bg-green-500" };
 
-// 내역을 탭하면 먼저 읽기전용 상세를 보여주고, '수정'을 눌러야 편집(QuickAddSheet)으로 넘어간다.
+// 내역을 탭하면 먼저 읽기전용 상세를 보여주고, '수정'을 눌러야 편집(TxEditSheet)으로 넘어간다.
 export default function TxDetailSheet({ tx, onClose }: { tx: Transaction; onClose: () => void }) {
   const [editing, setEditing] = useState(false);
   const categories = useCategories();

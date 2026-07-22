@@ -1,44 +1,40 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { parseExpense } from "../lib/parser";
 import { categorize } from "../lib/categorizer";
-import { addTransaction, updateTransaction, getRules, getCurrentLedgerId, listCards, getDefaultCard, listLedgerMembers } from "../lib/api";
-import { supabase } from "../lib/supabase";
+import { addTransaction, getRules, getCurrentLedgerId, getDefaultCard } from "../lib/api";
 import { useCategories } from "../hooks/useLiveData";
-import { CategoryRule, Card, TxKind, Transaction, LedgerMember } from "../types";
+import { useTxFormMeta } from "../hooks/useTxFormMeta";
+import { CategoryRule, TxKind } from "../types";
+import ChipSelect from "./ChipSelect";
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-export default function QuickAddSheet({ onClose, initialDate, editTx }: { onClose: () => void; initialDate?: string; editTx?: Transaction }) {
+export default function QuickAddSheet({ onClose, initialDate }: { onClose: () => void; initialDate?: string }) {
   const categories = useCategories();
-  const [kind, setKind] = useState<TxKind>(editTx?.kind ?? "expense");
-  const [text, setText] = useState(editTx ? (editTx.rawText || `${editTx.description} ${editTx.amount}`) : "");
-  const [date, setDate] = useState(editTx?.date ?? initialDate ?? today());
+  const { cards, members, myMemberId } = useTxFormMeta();
+  const [kind, setKind] = useState<TxKind>("expense");
+  const [text, setText] = useState("");
+  const [date, setDate] = useState(initialDate ?? today());
   const [rules, setRules] = useState<CategoryRule[]>([]);
-  const [override, setOverride] = useState<string | null>(editTx && editTx.kind !== "income" ? editTx.category : null);
-  const [cards, setCards] = useState<Card[]>([]);
-  const [cardId, setCardId] = useState<string | undefined>(editTx?.cardId);
-  const [members, setMembers] = useState<LedgerMember[]>([]);
-  const [myMemberId, setMyMemberId] = useState<string | undefined>();
-  const [participantIds, setParticipantIds] = useState<string[]>(editTx?.participantMemberIds ?? []);
-  const [showDetail, setShowDetail] = useState(!!editTx);
+  const [override, setOverride] = useState<string | null>(null);
+  const [cardId, setCardId] = useState<string | undefined>();
+  const [participantIds, setParticipantIds] = useState<string[]>([]);
+  const [showDetail, setShowDetail] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const lid = getCurrentLedgerId();
     if (lid) {
       getRules(lid).then(setRules);
-      listCards(lid).then(setCards);
-      if (!editTx) getDefaultCard(lid).then((c) => setCardId(c?.id));
-      listLedgerMembers(lid).then(async (ms) => {
-        setMembers(ms);
-        const { data: { user } } = await supabase.auth.getUser();
-        const me = ms.find((m) => m.userId === user?.id);
-        setMyMemberId(me?.id);
-        if (!editTx && me) setParticipantIds([me.id!]);
-      });
+      getDefaultCard(lid).then((c) => setCardId(c?.id));
     }
     inputRef.current?.focus();
   }, []);
+
+  // 멤버가 로드되면 '나'를 기본 참여자로 선택
+  useEffect(() => {
+    if (myMemberId) setParticipantIds([myMemberId]);
+  }, [myMemberId]);
 
   const parsed = useMemo(() => parseExpense(text), [text]);
   const autoCategory = useMemo(() => categorize(parsed.description, rules), [parsed.description, rules]);
@@ -58,7 +54,7 @@ export default function QuickAddSheet({ onClose, initialDate, editTx }: { onClos
     if (parsed.amount == null || parsed.amount <= 0) return;
     const ledgerId = getCurrentLedgerId();
     if (!ledgerId) return;
-    const fields = {
+    await addTransaction({
       ledgerId,
       kind,
       amount: parsed.amount,
@@ -66,16 +62,11 @@ export default function QuickAddSheet({ onClose, initialDate, editTx }: { onClos
       category: isIncome ? "수입" : category,
       rawText: text,
       date,
-      createdBy: editTx ? editTx.createdBy : myMemberId,
+      createdBy: myMemberId,
       participantMemberIds: isIncome ? [] : participantIds,
       cardId: isIncome ? undefined : cardId,
-      settlement: !isIncome && cards.find((c) => c.id === cardId)?.type === "credit" ? (editTx?.settlement ?? "pending") : undefined,
-    };
-    if (editTx?.id != null) {
-      await updateTransaction(editTx.id, fields);
-    } else {
-      await addTransaction(fields);
-    }
+      settlement: !isIncome && cards.find((c) => c.id === cardId)?.type === "credit" ? "pending" : undefined,
+    });
     onClose();
   }
 
@@ -102,13 +93,9 @@ export default function QuickAddSheet({ onClose, initialDate, editTx }: { onClos
         </div>
 
         {!isIncome && (
-          <div className="flex gap-1.5 justify-center flex-wrap mb-2.5">
-            {categories.map((c) => (
-              <button key={c.id} onClick={() => setOverride(c.name)}
-                className={`text-xs rounded-full px-2.5 py-1 border ${category === c.name ? "bg-[color:var(--bg-accent)] border-[color:var(--accent)] text-[color:var(--accent)]" : "border-neutral-200 text-neutral-600"}`}>
-                {c.name}
-              </button>
-            ))}
+          <div className="mb-2.5">
+            <ChipSelect options={categories.map((c) => ({ id: c.name, label: c.name }))}
+              isActive={(id) => id === category} onPick={setOverride} />
           </div>
         )}
 
@@ -126,26 +113,15 @@ export default function QuickAddSheet({ onClose, initialDate, editTx }: { onClos
               <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="text-right outline-none" />
             </div>
             {!isIncome && cards.length > 0 && (
-              <div className="flex gap-1.5 justify-center flex-wrap mb-2">
-                {cards.map((c) => (
-                  <button key={c.id} onClick={() => setCardId(c.id)}
-                    className={`text-xs rounded-full px-2.5 py-1 border flex items-center gap-1 ${cardId === c.id ? "bg-[color:var(--bg-accent)] border-[color:var(--accent)] text-[color:var(--accent)]" : "border-neutral-200 text-neutral-600"}`}>
-                    <i className="ti ti-credit-card text-sm" aria-hidden="true" />{c.name}
-                  </button>
-                ))}
+              <div className="mb-2">
+                <ChipSelect options={cards.map((c) => ({ id: c.id!, label: c.name, icon: "credit-card" }))}
+                  isActive={(id) => id === cardId} onPick={setCardId} />
               </div>
             )}
             {!isIncome && (
-              <div className="flex gap-1.5 justify-center flex-wrap">
-                {members.map((mm) => {
-                  const on = participantIds.includes(mm.id!);
-                  const isMe = mm.id === myMemberId;
-                  return (
-                    <button key={mm.id} onClick={() => setParticipantIds((ids) => on ? ids.filter((x) => x !== mm.id) : [...ids, mm.id!])}
-                      className={`text-xs rounded-full px-2.5 py-1 border ${on ? "bg-[color:var(--bg-accent)] border-[color:var(--accent)] text-[color:var(--accent)]" : "border-neutral-200 text-neutral-600"}`}>{isMe ? "나" : mm.nickname}</button>
-                  );
-                })}
-              </div>
+              <ChipSelect options={members.map((m) => ({ id: m.id!, label: m.id === myMemberId ? "나" : m.nickname }))}
+                isActive={(id) => participantIds.includes(id)}
+                onPick={(id) => setParticipantIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))} />
             )}
           </div>
         )}
