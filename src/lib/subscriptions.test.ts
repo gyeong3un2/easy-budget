@@ -1,0 +1,52 @@
+import { describe, test, expect } from "vitest";
+import { chargedInMonth, fixedTotalForMonth, intervalLabel } from "./subscriptions";
+import { Subscription } from "../types";
+
+const sub = (p: Partial<Subscription>): Subscription => ({
+  ledgerId: "l", name: "x", amount: 1000, intervalMonths: 1, startDate: "2026-01-15", ...p,
+});
+
+describe("chargedInMonth", () => {
+  test("매월: 시작 이후 모든 달 true, 시작 이전 false", () => {
+    const s = sub({ intervalMonths: 1, startDate: "2026-03-10" });
+    expect(chargedInMonth(s, 2026, 3)).toBe(true);
+    expect(chargedInMonth(s, 2026, 4)).toBe(true);
+    expect(chargedInMonth(s, 2027, 1)).toBe(true);
+    expect(chargedInMonth(s, 2026, 2)).toBe(false);
+  });
+  test("매년: 같은 달만 true", () => {
+    const s = sub({ intervalMonths: 12, startDate: "2026-03-10" });
+    expect(chargedInMonth(s, 2026, 3)).toBe(true);
+    expect(chargedInMonth(s, 2027, 3)).toBe(true);
+    expect(chargedInMonth(s, 2026, 4)).toBe(false);
+  });
+  test("분기(3개월): 연 경계 넘어도 정확", () => {
+    const s = sub({ intervalMonths: 3, startDate: "2026-11-05" });
+    expect(chargedInMonth(s, 2026, 11)).toBe(true);
+    expect(chargedInMonth(s, 2027, 2)).toBe(true);
+    expect(chargedInMonth(s, 2027, 5)).toBe(true);
+    expect(chargedInMonth(s, 2027, 1)).toBe(false);
+  });
+});
+
+describe("fixedTotalForMonth", () => {
+  test("이번 달 청구되는 것만 합산", () => {
+    const subs = [
+      sub({ amount: 10000, intervalMonths: 1, startDate: "2026-01-01" }),
+      sub({ amount: 50000, intervalMonths: 12, startDate: "2026-03-01" }),
+      sub({ amount: 30000, intervalMonths: 3, startDate: "2026-01-01" }),
+    ];
+    expect(fixedTotalForMonth(subs, 2026, 7)).toBe(40000);
+  });
+  test("빈 배열 → 0", () => {
+    expect(fixedTotalForMonth([], 2026, 7)).toBe(0);
+  });
+});
+
+describe("intervalLabel", () => {
+  test("1→매월, 12→매년, 기타→N개월마다", () => {
+    expect(intervalLabel(sub({ intervalMonths: 1 }))).toBe("매월");
+    expect(intervalLabel(sub({ intervalMonths: 12 }))).toBe("매년");
+    expect(intervalLabel(sub({ intervalMonths: 3 }))).toBe("3개월마다");
+  });
+});

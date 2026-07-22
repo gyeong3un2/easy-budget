@@ -1,0 +1,20 @@
+import { Subscription } from "../types";
+
+// (year,month)에 이 항목이 청구되는가? startDate에서 intervalMonths씩 더한 달 중 하나면 true.
+export function chargedInMonth(sub: Subscription, year: number, month: number): boolean {
+  const [sy, sm] = sub.startDate.split("-").map(Number);
+  const diff = (year - sy) * 12 + (month - sm);
+  return diff >= 0 && diff % sub.intervalMonths === 0;
+}
+
+// 이번 달 실제 청구되는 고정 지출 합계.
+export function fixedTotalForMonth(subs: Subscription[], year: number, month: number): number {
+  return subs.filter((s) => chargedInMonth(s, year, month)).reduce((a, s) => a + s.amount, 0);
+}
+
+// 주기 라벨.
+export function intervalLabel(sub: Subscription): string {
+  if (sub.intervalMonths === 1) return "매월";
+  if (sub.intervalMonths === 12) return "매년";
+  return `${sub.intervalMonths}개월마다`;
+}
