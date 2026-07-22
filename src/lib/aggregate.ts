@@ -15,8 +15,8 @@ export function monthlyIncomeSum(txs: Transaction[], year: number, month: number
   return txs.filter((t) => isIncome(t) && inMonth(t, year, month)).reduce((s, t) => s + t.amount, 0);
 }
 
-export function topCategories(
-  txs: Transaction[], year: number, month: number, n: number,
+export function categoryBreakdown(
+  txs: Transaction[], year: number, month: number,
 ): { category: string; amount: number }[] {
   const sums = new Map<string, number>();
   for (const t of txs.filter((t) => isExpense(t) && inMonth(t, year, month))) {
@@ -24,8 +24,13 @@ export function topCategories(
   }
   return [...sums.entries()]
     .map(([category, amount]) => ({ category, amount }))
-    .sort((a, b) => b.amount - a.amount)
-    .slice(0, n);
+    .sort((a, b) => b.amount - a.amount);
+}
+
+export function topCategories(
+  txs: Transaction[], year: number, month: number, n: number,
+): { category: string; amount: number }[] {
+  return categoryBreakdown(txs, year, month).slice(0, n);
 }
 
 export function dayTotals(

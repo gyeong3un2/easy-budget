@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { monthlyTotal, topCategories, incomeRatio, monthlyIncomeSum, dayTotals } from "../src/lib/aggregate";
+import { monthlyTotal, topCategories, categoryBreakdown, incomeRatio, monthlyIncomeSum, dayTotals } from "../src/lib/aggregate";
 import { Transaction } from "../src/types";
 
 const tx = (date: string, amount: number, category: string): Transaction => ({
@@ -62,5 +62,29 @@ describe("aggregate", () => {
     expect(totals[20]).toEqual({ expense: 17000, income: 0 });
     expect(totals[25]).toEqual({ expense: 0, income: 3000000 });
     expect(totals[1]).toBeUndefined();
+  });
+
+  it("categoryBreakdown: 그 달 카테고리별 합계를 금액 내림차순으로", () => {
+    expect(categoryBreakdown(data, 2026, 7)).toEqual([
+      { category: "식비", amount: 240000 },
+      { category: "카페/간식", amount: 82000 },
+      { category: "쇼핑", amount: 61000 },
+    ]);
+  });
+
+  it("categoryBreakdown: 다른 달 거래 제외", () => {
+    expect(categoryBreakdown(data, 2026, 6)).toEqual([{ category: "식비", amount: 100000 }]);
+  });
+
+  it("categoryBreakdown: 수입 제외", () => {
+    const mixed: Transaction[] = [
+      tx("2026-07-05", 240000, "식비"),
+      { ...tx("2026-07-25", 3000000, "수입"), kind: "income" },
+    ];
+    expect(categoryBreakdown(mixed, 2026, 7)).toEqual([{ category: "식비", amount: 240000 }]);
+  });
+
+  it("categoryBreakdown: 기록 없으면 빈 배열", () => {
+    expect(categoryBreakdown([], 2026, 7)).toEqual([]);
   });
 });
