@@ -54,8 +54,9 @@ export interface Subscription {
   id?: string;
   ledgerId: string;
   name: string;
-  amount: number;
-  day: number; // 결제일 1-31
+  amount: number;          // 1회 청구액
+  intervalMonths: number;  // 1=매월, 3=분기, 12=매년, N=직접
+  startDate: string;       // yyyy-mm-dd, 기준 결제일
 }
 
 export interface Card {

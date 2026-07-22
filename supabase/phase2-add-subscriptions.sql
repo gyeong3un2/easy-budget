@@ -1,10 +1,11 @@
--- 구독 · 정기결제 (incomeSources 미러링). 실제 거래는 만들지 않고 홈에 투영만 함.
+-- 고정 지출(정기). 매월/매년/N개월 주기. 실제 거래는 만들지 않고 홈에 투영만 함.
 create table if not exists "subscriptions" (
   id uuid primary key default gen_random_uuid(),
   "ledgerId" uuid not null references ledgers(id) on delete cascade,
   name text not null,
   amount integer not null,
-  day integer not null
+  "intervalMonths" integer not null default 1,
+  "startDate" date not null
 );
 alter table "subscriptions" enable row level security;
 create policy "member subscriptions" on "subscriptions"
