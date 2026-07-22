@@ -25,7 +25,7 @@ export default function App() {
   const { session, loading, recovery } = useAuth();
   const [sheetOpen, setSheetOpen] = useState(false);
   const share = useShareIntake();
-  useEffect(() => { if (share.sharedText) setSheetOpen(true); }, [share.sharedText]);
+  useEffect(() => { if (share.sharedText !== null) setSheetOpen(true); }, [share.sharedText]);
   useApprovedJoinRedirect();
   const gate = useLedgerGate(session?.user?.id);
   useEffect(() => { if (gate.id) { catchUpInstallments(gate.id); catchUpSubscriptions(gate.id); } }, [gate.id]);
