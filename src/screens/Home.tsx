@@ -51,7 +51,14 @@ export default function Home() {
             {ledger?.name ?? "가계부"} · {m}월 <i className="ti ti-chevron-down text-base text-neutral-400" aria-hidden="true" />
           </button>
         }
-        right={<RefreshButton />}
+        right={
+          <>
+            <button aria-label="카드" onClick={() => nav("/cards")} className="p-1">
+              <i className="ti ti-credit-card text-neutral-500 text-xl" aria-hidden="true" />
+            </button>
+            <RefreshButton />
+          </>
+        }
       />
       <div className="p-4">
         {switcherOpen && <LedgerSwitcher onClose={() => setSwitcherOpen(false)} />}

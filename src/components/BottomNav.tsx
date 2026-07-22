@@ -22,9 +22,9 @@ export default function BottomNav({ onAdd }: { onAdd: () => void }) {
           <i className="ti ti-plus text-2xl" aria-hidden="true" />
         </button>
       </div>
-      <button className={cls("/cards")} onClick={() => nav("/cards")}>
-        <i className="ti ti-credit-card text-xl" aria-hidden="true" />
-        <span className="text-[11px]">카드</span>
+      <button className={cls("/category-summary")} onClick={() => nav("/category-summary")}>
+        <i className="ti ti-chart-bar text-xl" aria-hidden="true" />
+        <span className="text-[11px]">분석</span>
       </button>
       <button className={cls("/settings")} onClick={() => nav("/settings")}>
         <i className="ti ti-settings text-xl" aria-hidden="true" />
