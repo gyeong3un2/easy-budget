@@ -6,17 +6,19 @@ import { installmentChargeDate } from "../lib/installments";
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-// 할부 등록 시트 (이름 · 총액 · 개월 · 첫 결제일 · 카테고리)
-export default function InstallmentEditSheet({ onClose, onSave }: {
+// 할부 등록/수정 시트 (이름 · 총액 · 개월 · 첫 결제일 · 카테고리)
+export default function InstallmentEditSheet({ title = "할부 추가", initial, onClose, onSave }: {
+  title?: string;
+  initial?: { name: string; total: number; months: number; startDate: string; category: string };
   onClose: () => void;
   onSave: (f: { name: string; total: number; months: number; startDate: string; category: string }) => void | Promise<void>;
 }) {
   const categories = useCategories();
-  const [name, setName] = useState("");
-  const [total, setTotal] = useState(0);
-  const [months, setMonths] = useState(3);
-  const [startDate, setStartDate] = useState(today());
-  const [category, setCategory] = useState("");
+  const [name, setName] = useState(initial?.name ?? "");
+  const [total, setTotal] = useState(initial?.total ?? 0);
+  const [months, setMonths] = useState(initial?.months ?? 3);
+  const [startDate, setStartDate] = useState(initial?.startDate ?? today());
+  const [category, setCategory] = useState(initial?.category ?? "");
   const cat = category || categories[0]?.name || "기타";
   const valid = name.trim() && total > 0 && months >= 2;
   const monthly = months >= 1 ? Math.round(total / months) : 0;
@@ -26,7 +28,7 @@ export default function InstallmentEditSheet({ onClose, onSave }: {
     <div className="fixed inset-0 z-50 bg-black/40 flex items-end" onClick={onClose}>
       <div className="w-full max-w-md mx-auto bg-white rounded-t-2xl p-4 pb-6" onClick={(e) => e.stopPropagation()}>
         <div className="w-9 h-1 bg-neutral-300 rounded-full mx-auto mb-3.5" />
-        <p className="text-[15px] font-medium mb-3">할부 추가</p>
+        <p className="text-[15px] font-medium mb-3">{title}</p>
 
         <label className="block text-[11px] text-neutral-400 mb-1">이름</label>
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="예: 아이폰15" autoFocus

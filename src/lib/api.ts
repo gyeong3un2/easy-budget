@@ -263,6 +263,17 @@ export async function deleteInstallment(id: string) {
   await supabase.from("installments").delete().eq("id", id); touch();
 }
 
+// 할부 수정: installment 갱신 + 기존 생성 거래를 지우고 새 값으로 재생성(할부=원본, 거래=파생).
+export async function updateInstallment(id: string, f: {
+  ledgerId: string; name: string; total: number; months: number; startDate: string; category: string;
+}): Promise<void> {
+  const monthlyAmount = Math.round(f.total / f.months);
+  await supabase.from("installments").update({ name: f.name, monthlyAmount, months: f.months, startDate: f.startDate, category: f.category }).eq("id", id);
+  await supabase.from("transactions").delete().eq("installmentId", id);
+  await catchUpInstallments(f.ledgerId);
+  touch();
+}
+
 // 부팅/등록 시: 모든 할부의 밀린 회차 거래를 멱등 생성.
 export async function catchUpInstallments(ledgerId: string): Promise<void> {
   const now = new Date();

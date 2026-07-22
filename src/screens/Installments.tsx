@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useInstallments, useCategories } from "../hooks/useLiveData";
-import { getCurrentLedgerId, registerInstallment, deleteInstallment } from "../lib/api";
+import { getCurrentLedgerId, registerInstallment, updateInstallment, deleteInstallment } from "../lib/api";
 import { installmentPaidCount, isInstallmentChargedIn } from "../lib/installments";
+import { Installment } from "../types";
 import InstallmentEditSheet from "../components/InstallmentEditSheet";
 import Header from "../components/Header";
 
@@ -10,7 +11,7 @@ export default function Installments() {
   const nav = useNavigate();
   const insts = useInstallments();
   const categories = useCategories();
-  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<Installment | "new" | null>(null);
   const now = new Date();
   const y = now.getFullYear();
   const m = now.getMonth() + 1;
@@ -29,7 +30,7 @@ export default function Installments() {
         <div className="bg-white border border-neutral-200 rounded-xl overflow-hidden">
           <div className="flex items-center justify-between px-3 py-2.5 border-b border-neutral-200">
             <span className="text-[11px] text-neutral-500">진행 중인 할부</span>
-            <button className="text-xs text-[color:var(--accent)] flex items-center gap-1" onClick={() => setAdding(true)}>
+            <button className="text-xs text-[color:var(--accent)] flex items-center gap-1" onClick={() => setEditing("new")}>
               <i className="ti ti-plus text-sm" aria-hidden="true" /> 추가
             </button>
           </div>
@@ -48,6 +49,9 @@ export default function Installments() {
                     <p className="text-[11px] text-neutral-400">{paid}/{it.months}개월 · {it.startDate.slice(8)}일</p>
                   </div>
                   <span className="text-sm font-medium">{it.monthlyAmount.toLocaleString()}</span>
+                  <button aria-label="할부 수정" onClick={() => setEditing(it)}>
+                    <i className="ti ti-edit text-neutral-400 text-base" aria-hidden="true" />
+                  </button>
                   <button aria-label="할부 취소" onClick={() => { if (confirm(`'${it.name}' 할부를 취소할까요? 이미 기록된 지출은 그대로 남아요.`)) deleteInstallment(it.id!); }}>
                     <i className="ti ti-trash text-neutral-300 text-base" aria-hidden="true" />
                   </button>
@@ -61,13 +65,21 @@ export default function Installments() {
         </div>
       </div>
 
-      {adding && (
+      {editing && (
         <InstallmentEditSheet
-          onClose={() => setAdding(false)}
+          title={editing === "new" ? "할부 추가" : "할부 수정"}
+          initial={editing === "new" ? undefined : {
+            name: editing.name, total: editing.monthlyAmount * editing.months,
+            months: editing.months, startDate: editing.startDate, category: editing.category,
+          }}
+          onClose={() => setEditing(null)}
           onSave={async (f) => {
             const lid = getCurrentLedgerId();
-            if (lid) await registerInstallment({ ledgerId: lid, ...f });
-            setAdding(false);
+            if (lid) {
+              if (editing === "new") await registerInstallment({ ledgerId: lid, ...f });
+              else await updateInstallment(editing.id!, { ledgerId: lid, ...f });
+            }
+            setEditing(null);
           }}
         />
       )}
