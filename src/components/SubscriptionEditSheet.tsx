@@ -1,27 +1,49 @@
 import { useState } from "react";
 import CommaInput from "./CommaInput";
 
-// 구독 항목 추가/수정 시트 (이름 · 금액 · 결제일)
+const pad = (n: number) => String(n).padStart(2, "0");
+type Mode = "monthly" | "yearly" | "custom";
+
+// 고정 지출 항목 추가/수정 시트 (이름 · 금액 · 주기 · 기준 결제일)
 export default function SubscriptionEditSheet({
-  title,
-  initialName,
-  initialAmount,
-  initialDay,
-  onClose,
-  onSave,
+  title, initialName, initialAmount, initialIntervalMonths, initialStartDate, onClose, onSave,
 }: {
   title: string;
   initialName: string;
   initialAmount: number;
-  initialDay: number;
+  initialIntervalMonths: number;
+  initialStartDate: string;
   onClose: () => void;
-  onSave: (name: string, amount: number, day: number) => void | Promise<void>;
+  onSave: (name: string, amount: number, intervalMonths: number, startDate: string) => void | Promise<void>;
 }) {
+  const now = new Date();
+  const curY = now.getFullYear();
+  const curM = now.getMonth() + 1;
+  const [, sm, sd] = initialStartDate.split("-").map(Number);
+
+  const initMode: Mode = initialIntervalMonths === 1 ? "monthly" : initialIntervalMonths === 12 ? "yearly" : "custom";
   const [name, setName] = useState(initialName);
   const [amount, setAmount] = useState(initialAmount);
-  const [day, setDay] = useState(initialDay);
+  const [mode, setMode] = useState<Mode>(initMode);
+  const [day, setDay] = useState(sd || 1);
+  const [month, setMonth] = useState(initMode === "yearly" ? (sm || 1) : curM);
+  const [intervalN, setIntervalN] = useState(initMode === "custom" ? initialIntervalMonths : 2);
+  const [customDate, setCustomDate] = useState(initMode === "custom" ? initialStartDate : `${curY}-${pad(curM)}-${pad(sd || 1)}`);
 
-  const valid = name.trim() && amount > 0 && day >= 1 && day <= 31;
+  function compute(): { intervalMonths: number; startDate: string } {
+    if (mode === "monthly") return { intervalMonths: 1, startDate: `${curY}-${pad(curM)}-${pad(day)}` };
+    if (mode === "yearly") return { intervalMonths: 12, startDate: `${curY}-${pad(month)}-${pad(day)}` };
+    return { intervalMonths: intervalN, startDate: customDate };
+  }
+
+  const valid =
+    !!name.trim() && amount > 0 &&
+    (mode === "monthly" ? day >= 1 && day <= 31
+      : mode === "yearly" ? month >= 1 && month <= 12 && day >= 1 && day <= 31
+      : intervalN >= 2 && /^\d{4}-\d{2}-\d{2}$/.test(customDate));
+
+  const seg = (mm: Mode) =>
+    `flex-1 text-center text-xs py-1.5 rounded-lg ${mode === mm ? "bg-white font-medium text-[color:var(--accent)] border border-[color:var(--accent)]" : "text-neutral-500"}`;
 
   return (
     <div className="fixed inset-0 z-50 bg-black/40 flex items-end" onClick={onClose}>
@@ -30,22 +52,54 @@ export default function SubscriptionEditSheet({
         <p className="text-[15px] font-medium mb-3">{title}</p>
 
         <label className="block text-[11px] text-neutral-400 mb-1">이름</label>
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="예: 넷플릭스" autoFocus
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="예: 넷플릭스, 월세, 용돈" autoFocus
           className="w-full px-3.5 py-2.5 border border-neutral-200 rounded-xl text-sm outline-none mb-3" />
 
         <label className="block text-[11px] text-neutral-400 mb-1">금액</label>
         <CommaInput value={amount} onCommit={setAmount} placeholder="0"
           className="w-full px-3.5 py-2.5 border border-neutral-200 rounded-xl text-sm text-right outline-none mb-3" />
 
-        <label className="block text-[11px] text-neutral-400 mb-1">결제일</label>
-        <div className="flex items-center gap-1.5 text-sm mb-4">
-          매월
-          <input type="number" min={1} max={31} value={day} onChange={(e) => setDay(Number(e.target.value) || 1)}
-            className="w-14 text-right border border-neutral-200 rounded px-2 py-1.5 outline-none" />
-          일
+        <label className="block text-[11px] text-neutral-400 mb-1">주기</label>
+        <div className="flex gap-1 bg-neutral-100 rounded-xl p-1 mb-3">
+          <button className={seg("monthly")} onClick={() => setMode("monthly")}>매월</button>
+          <button className={seg("yearly")} onClick={() => setMode("yearly")}>매년</button>
+          <button className={seg("custom")} onClick={() => setMode("custom")}>직접</button>
         </div>
 
-        <button onClick={() => valid && onSave(name.trim(), amount, day)} disabled={!valid}
+        {mode === "monthly" && (
+          <div className="flex items-center gap-1.5 text-sm mb-4">
+            매월
+            <input type="number" min={1} max={31} value={day} onChange={(e) => setDay(Number(e.target.value) || 1)}
+              className="w-14 text-right border border-neutral-200 rounded px-2 py-1.5 outline-none" />
+            일
+          </div>
+        )}
+        {mode === "yearly" && (
+          <div className="flex items-center gap-1.5 text-sm mb-4 flex-wrap">
+            매년
+            <input type="number" min={1} max={12} value={month} onChange={(e) => setMonth(Number(e.target.value) || 1)}
+              className="w-14 text-right border border-neutral-200 rounded px-2 py-1.5 outline-none" />
+            월
+            <input type="number" min={1} max={31} value={day} onChange={(e) => setDay(Number(e.target.value) || 1)}
+              className="w-14 text-right border border-neutral-200 rounded px-2 py-1.5 outline-none" />
+            일
+          </div>
+        )}
+        {mode === "custom" && (
+          <div className="mb-4">
+            <div className="flex items-center gap-1.5 text-sm mb-2">
+              <input type="number" min={2} max={60} value={intervalN} onChange={(e) => setIntervalN(Number(e.target.value) || 2)}
+                className="w-14 text-right border border-neutral-200 rounded px-2 py-1.5 outline-none" />
+              개월마다
+            </div>
+            <div className="flex items-center justify-between text-sm border border-neutral-200 rounded-xl px-3.5 py-2">
+              <span className="text-neutral-500">기준 결제일</span>
+              <input type="date" value={customDate} onChange={(e) => setCustomDate(e.target.value)} className="text-right outline-none" />
+            </div>
+          </div>
+        )}
+
+        <button onClick={() => { if (valid) { const c = compute(); onSave(name.trim(), amount, c.intervalMonths, c.startDate); } }} disabled={!valid}
           className="w-full flex items-center justify-center gap-1.5 bg-[color:var(--accent)] disabled:opacity-40 text-white rounded-xl py-3 text-sm font-medium">
           <i className="ti ti-check text-lg" aria-hidden="true" /> 저장
         </button>
