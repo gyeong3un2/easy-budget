@@ -3,6 +3,11 @@ import CommaInput from "./CommaInput";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 type Mode = "monthly" | "yearly" | "custom";
+const MODES: { key: Mode; label: string }[] = [
+  { key: "monthly", label: "매월" },
+  { key: "yearly", label: "매년" },
+  { key: "custom", label: "직접" },
+];
 
 // 고정 지출 항목 추가/수정 시트 (이름 · 금액 · 주기 · 기준 결제일)
 export default function SubscriptionEditSheet({
@@ -42,8 +47,7 @@ export default function SubscriptionEditSheet({
       : mode === "yearly" ? month >= 1 && month <= 12 && day >= 1 && day <= 31
       : intervalN >= 2 && /^\d{4}-\d{2}-\d{2}$/.test(customDate));
 
-  const seg = (mm: Mode) =>
-    `flex-1 text-center text-xs py-1.5 rounded-lg ${mode === mm ? "bg-white font-medium text-[color:var(--accent)] border border-[color:var(--accent)]" : "text-neutral-500"}`;
+  const modeIdx = MODES.findIndex((x) => x.key === mode);
 
   return (
     <div className="fixed inset-0 z-50 bg-black/40 flex items-end" onClick={onClose}>
@@ -60,10 +64,18 @@ export default function SubscriptionEditSheet({
           className="w-full px-3.5 py-2.5 border border-neutral-200 rounded-xl text-sm text-right outline-none mb-3" />
 
         <label className="block text-[11px] text-neutral-400 mb-1">주기</label>
-        <div className="flex gap-1 bg-neutral-100 rounded-xl p-1 mb-3">
-          <button className={seg("monthly")} onClick={() => setMode("monthly")}>매월</button>
-          <button className={seg("yearly")} onClick={() => setMode("yearly")}>매년</button>
-          <button className={seg("custom")} onClick={() => setMode("custom")}>직접</button>
+        <div className="relative flex bg-neutral-100 rounded-xl p-1 mb-3">
+          <div
+            className="absolute rounded-lg bg-white border border-[color:var(--accent)] transition-transform duration-200 ease-out"
+            style={{ top: 4, bottom: 4, left: 4, width: "calc((100% - 8px) / 3)", transform: `translateX(calc(${modeIdx} * 100%))` }}
+            aria-hidden="true"
+          />
+          {MODES.map((x) => (
+            <button key={x.key} type="button" onClick={() => setMode(x.key)}
+              className={`relative z-10 flex-1 text-center text-xs py-1.5 transition-colors ${mode === x.key ? "font-medium text-[color:var(--accent)]" : "text-neutral-500"}`}>
+              {x.label}
+            </button>
+          ))}
         </div>
 
         {mode === "monthly" && (
