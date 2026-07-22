@@ -1,5 +1,7 @@
 import { useState } from "react";
 import CommaInput from "./CommaInput";
+import ChipSelect from "./ChipSelect";
+import { useCards } from "../hooks/useLiveData";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 type Mode = "monthly" | "yearly" | "custom";
@@ -11,16 +13,19 @@ const MODES: { key: Mode; label: string }[] = [
 
 // 고정 지출 항목 추가/수정 시트 (이름 · 금액 · 주기 · 기준 결제일)
 export default function SubscriptionEditSheet({
-  title, initialName, initialAmount, initialIntervalMonths, initialStartDate, onClose, onSave,
+  title, initialName, initialAmount, initialIntervalMonths, initialStartDate, initialCardId, onClose, onSave,
 }: {
   title: string;
   initialName: string;
   initialAmount: number;
   initialIntervalMonths: number;
   initialStartDate: string;
+  initialCardId?: string;
   onClose: () => void;
-  onSave: (name: string, amount: number, intervalMonths: number, startDate: string) => void | Promise<void>;
+  onSave: (name: string, amount: number, intervalMonths: number, startDate: string, cardId?: string) => void | Promise<void>;
 }) {
+  const cards = useCards();
+  const [cardId, setCardId] = useState<string | undefined>(initialCardId);
   const now = new Date();
   const curY = now.getFullYear();
   const curM = now.getMonth() + 1;
@@ -111,7 +116,17 @@ export default function SubscriptionEditSheet({
           </div>
         )}
 
-        <button onClick={() => { if (valid) { const c = compute(); onSave(name.trim(), amount, c.intervalMonths, c.startDate); } }} disabled={!valid}
+        {cards.length > 0 && (
+          <>
+            <label className="block text-[11px] text-neutral-400 mb-1">자동이체 출금처</label>
+            <div className="mb-4">
+              <ChipSelect options={cards.map((c) => ({ id: c.id!, label: c.name, icon: "credit-card" }))}
+                isActive={(id) => id === cardId} onPick={(id) => setCardId((cur) => (cur === id ? undefined : id))} />
+            </div>
+          </>
+        )}
+
+        <button onClick={() => { if (valid) { const c = compute(); onSave(name.trim(), amount, c.intervalMonths, c.startDate, cardId); } }} disabled={!valid}
           className="w-full flex items-center justify-center gap-1.5 bg-[color:var(--accent)] disabled:opacity-40 text-white rounded-xl py-3 text-sm font-medium">
           <i className="ti ti-check text-lg" aria-hidden="true" /> 저장
         </button>

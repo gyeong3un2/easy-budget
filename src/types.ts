@@ -59,6 +59,7 @@ export interface Subscription {
   amount: number;          // 1회 청구액
   intervalMonths: number;  // 1=매월, 3=분기, 12=매년, N=직접
   startDate: string;       // yyyy-mm-dd, 기준 결제일
+  cardId?: string;         // 자동이체 출금처(카드) — 표시용
 }
 
 export interface Installment {

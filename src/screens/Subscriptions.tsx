@@ -1,18 +1,20 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { addSubscription, updateSubscription, deleteSubscription } from "../lib/api";
-import { useSubscriptions, useCurrentLedgerId } from "../hooks/useLiveData";
+import { useSubscriptions, useCurrentLedgerId, useCards } from "../hooks/useLiveData";
 import { fixedTotalForMonth, intervalLabel, chargedInMonth } from "../lib/subscriptions";
 import SubscriptionEditSheet from "../components/SubscriptionEditSheet";
 import Header from "../components/Header";
 
 const pad = (n: number) => String(n).padStart(2, "0");
-type Editing = { id?: string; name: string; amount: number; intervalMonths: number; startDate: string } | null;
+type Editing = { id?: string; name: string; amount: number; intervalMonths: number; startDate: string; cardId?: string } | null;
 
 export default function Subscriptions() {
   const nav = useNavigate();
   const lid = useCurrentLedgerId();
   const subs = useSubscriptions();
+  const cards = useCards();
+  const cardName = (id?: string) => cards.find((c) => c.id === id)?.name;
   const [editing, setEditing] = useState<Editing>(null);
 
   const now = new Date();
@@ -50,10 +52,10 @@ export default function Subscriptions() {
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="truncate">{s.name}</p>
-                  <p className="text-[11px] text-neutral-400">{intervalLabel(s)}{due ? "" : " · 이번 달 아님"}</p>
+                  <p className="text-[11px] text-neutral-400">{intervalLabel(s)}{cardName(s.cardId) && ` · ${cardName(s.cardId)}`}{due ? "" : " · 이번 달 아님"}</p>
                 </div>
                 <span className="text-sm font-medium">{s.amount.toLocaleString()}</span>
-                <button aria-label="수정" onClick={() => setEditing({ id: s.id, name: s.name, amount: s.amount, intervalMonths: s.intervalMonths, startDate: s.startDate })}>
+                <button aria-label="수정" onClick={() => setEditing({ id: s.id, name: s.name, amount: s.amount, intervalMonths: s.intervalMonths, startDate: s.startDate, cardId: s.cardId })}>
                   <i className="ti ti-edit text-neutral-400 text-base" aria-hidden="true" />
                 </button>
                 <button aria-label="삭제" onClick={() => deleteSubscription(s.id!)}>
@@ -72,10 +74,11 @@ export default function Subscriptions() {
           initialAmount={editing.amount}
           initialIntervalMonths={editing.intervalMonths}
           initialStartDate={editing.startDate}
+          initialCardId={editing.cardId}
           onClose={() => setEditing(null)}
-          onSave={async (name, amount, intervalMonths, startDate) => {
-            if (editing.id == null) { if (lid) await addSubscription(lid, name, amount, intervalMonths, startDate); }
-            else await updateSubscription(editing.id, { name, amount, intervalMonths, startDate });
+          onSave={async (name, amount, intervalMonths, startDate, cardId) => {
+            if (editing.id == null) { if (lid) await addSubscription(lid, name, amount, intervalMonths, startDate, cardId); }
+            else await updateSubscription(editing.id, { name, amount, intervalMonths, startDate, cardId: cardId ?? null });
             setEditing(null);
           }}
         />
