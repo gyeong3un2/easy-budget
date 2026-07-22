@@ -157,10 +157,8 @@ export default function Home() {
 
       <div className="bg-white border border-neutral-200 rounded-xl p-4 mt-3">
         <button onClick={() => nav("/category-summary")} className="w-full flex items-center justify-between mb-3">
-          <span className="flex items-center gap-1.5 text-[13px] font-medium">
-            <i className="ti ti-chart-bar text-base text-[color:var(--accent)]" aria-hidden="true" /> 월별 분석
-          </span>
-          <span className="flex items-center gap-0.5 text-[11px] text-neutral-400">어디에 많이 썼나 <i className="ti ti-chevron-right text-base" aria-hidden="true" /></span>
+          <span className="text-[13px] text-neutral-500">어디서 많이 나갔나</span>
+          <i className="ti ti-chevron-right text-neutral-300 text-base" aria-hidden="true" />
         </button>
         {top.length === 0 && <p className="text-sm text-neutral-400">아직 기록이 없어요. ＋로 입력해보세요.</p>}
         {top.map((t) => (
