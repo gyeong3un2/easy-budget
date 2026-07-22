@@ -7,7 +7,9 @@
   --bg-accent: #e6f1fb;
 }
 html, body {
-  overflow-x: hidden;
+  /* clip으로 가로 오버플로만 잘라냄. hidden을 쓰면 overflow-y가 auto로 강제 전환돼
+     html·body가 각각 세로 스크롤 컨테이너가 되고(이중 스크롤러), 모바일에서 터치 스크롤이 깨진다. */
+  overflow-x: clip;
   overscroll-behavior-y: none;
 }
 body {

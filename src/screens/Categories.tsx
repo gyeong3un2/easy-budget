@@ -65,7 +65,7 @@ export default function Categories() {
               className="flex-1 text-xs outline-none bg-transparent" />
           </div>
         </div>
-        <div className="max-h-72 overflow-y-auto">
+        <div>
           {filteredRules.map((r) => (
             <div key={r.id} className="flex items-center gap-2 px-3 py-2 text-xs border-b border-neutral-100 last:border-0">
               <span className="flex-1">{r.keyword}{r.source === "user" && <span className="text-neutral-400"> ·직접</span>}</span>
