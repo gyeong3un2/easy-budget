@@ -116,7 +116,7 @@ export default function Home() {
           </div>
           <div className="flex-1 min-w-0 text-left">
             <p className="text-[13px] font-medium text-[color:var(--accent)]">고정 지출 추가</p>
-            <p className="text-[11px] text-neutral-400">넷플릭스·월세·용돈 등 매월 나가는 돈</p>
+            <p className="text-[11px] text-neutral-400">넷플릭스·월세·구독 등 매월 나가는 돈</p>
           </div>
           <i className="ti ti-chevron-right text-neutral-300 text-lg" aria-hidden="true" />
         </button>
@@ -150,8 +150,10 @@ export default function Home() {
 
       <div className="bg-white border border-neutral-200 rounded-xl p-4 mt-3">
         <button onClick={() => nav("/category-summary")} className="w-full flex items-center justify-between mb-3">
-          <span className="text-[13px] text-neutral-500">어디서 많이 나갔나</span>
-          <i className="ti ti-chevron-right text-neutral-300 text-base" aria-hidden="true" />
+          <span className="flex items-center gap-1.5 text-[13px] font-medium">
+            <i className="ti ti-chart-bar text-base text-[color:var(--accent)]" aria-hidden="true" /> 월별 분석
+          </span>
+          <span className="flex items-center gap-0.5 text-[11px] text-neutral-400">어디에 많이 썼나 <i className="ti ti-chevron-right text-base" aria-hidden="true" /></span>
         </button>
         {top.length === 0 && <p className="text-sm text-neutral-400">아직 기록이 없어요. ＋로 입력해보세요.</p>}
         {top.map((t) => (
