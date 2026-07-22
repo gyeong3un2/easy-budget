@@ -1,4 +1,5 @@
 import { useState } from "react";
+import BottomSheet from "./BottomSheet";
 import { useCategories, useCards, useMembers } from "../hooks/useLiveData";
 import { deleteTransaction } from "../lib/api";
 import { Transaction, Settlement } from "../types";
@@ -38,9 +39,7 @@ export default function TxDetailSheet({ tx, onClose }: { tx: Transaction; onClos
   );
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/40 flex items-end" onClick={onClose}>
-      <div className="w-full max-w-md mx-auto bg-white rounded-t-2xl p-4 pb-6" onClick={(e) => e.stopPropagation()}>
-        <div className="w-9 h-1 bg-neutral-300 rounded-full mx-auto mb-3.5" />
+    <BottomSheet onClose={onClose}>
 
         <div className="flex items-center gap-3 mb-4">
           <div className="w-11 h-11 rounded-xl bg-neutral-100 flex items-center justify-center shrink-0">
@@ -78,7 +77,6 @@ export default function TxDetailSheet({ tx, onClose }: { tx: Transaction; onClos
             <i className="ti ti-edit text-lg" aria-hidden="true" /> 수정
           </button>
         </div>
-      </div>
-    </div>
+    </BottomSheet>
   );
 }

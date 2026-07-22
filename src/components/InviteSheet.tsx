@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import BottomSheet from "./BottomSheet";
 import { createInvite } from "../lib/api";
 
 export default function InviteSheet({ ledgerId, onClose }: { ledgerId: string; onClose: () => void }) {
@@ -29,9 +30,7 @@ export default function InviteSheet({ ledgerId, onClose }: { ledgerId: string; o
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/40 flex items-end" onClick={onClose}>
-      <div className="w-full max-w-md mx-auto bg-white rounded-t-2xl p-4 pb-6" onClick={(e) => e.stopPropagation()}>
-        <div className="w-9 h-1 bg-neutral-300 rounded-full mx-auto mb-3.5" />
+    <BottomSheet onClose={onClose}>
         <p className="text-[15px] font-medium mb-1">멤버 초대</p>
         <p className="text-xs text-neutral-500 mb-4">10분 안에 상대가 이 코드로 참여를 요청할 수 있어요.</p>
         <div className="flex gap-2 items-stretch mb-3">
@@ -48,7 +47,6 @@ export default function InviteSheet({ ledgerId, onClose }: { ledgerId: string; o
         ) : (
           <button onClick={issue} className="w-full bg-[color:var(--accent)] text-white rounded-xl py-3 text-sm font-medium">새 코드 발급</button>
         )}
-      </div>
-    </div>
+    </BottomSheet>
   );
 }

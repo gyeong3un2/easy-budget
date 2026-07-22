@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import BottomSheet from "./BottomSheet";
 import { useLedgers, useCurrentLedgerId, useMyProfile, useLedgerMeta, LedgerMeta } from "../hooks/useLiveData";
 import {
   setCurrentLedger, createLedger,
@@ -77,9 +78,8 @@ export default function LedgerSwitcher({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/40 flex items-end" onClick={onClose}>
-      <div className="w-full max-w-md mx-auto bg-white rounded-t-2xl p-4 pb-6" onClick={(e) => e.stopPropagation()}>
-        <div className="w-9 h-1 bg-neutral-300 rounded-full mx-auto mb-3.5" />
+    <>
+      <BottomSheet onClose={onClose}>
         <div className="flex items-center justify-between mb-2.5">
           <p className="text-sm font-medium">가계부</p>
           {totalPending > 0 && (
@@ -111,8 +111,8 @@ export default function LedgerSwitcher({ onClose }: { onClose: () => void }) {
           onClick={() => setJoin(true)}>
           <i className="ti ti-ticket text-base" aria-hidden="true" /> 초대 코드로 참여
         </button>
-      </div>
+      </BottomSheet>
       {join && <JoinSheet defaultName={me.name ?? ""} onClose={() => setJoin(false)} />}
-    </div>
+    </>
   );
 }

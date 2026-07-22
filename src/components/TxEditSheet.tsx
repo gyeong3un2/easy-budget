@@ -1,4 +1,5 @@
 import { useState } from "react";
+import BottomSheet from "./BottomSheet";
 import { useCategories } from "../hooks/useLiveData";
 import { useTxFormMeta } from "../hooks/useTxFormMeta";
 import { updateTransaction } from "../lib/api";
@@ -32,9 +33,7 @@ export default function TxEditSheet({ tx, onClose }: { tx: Transaction; onClose:
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/40 flex items-end" onClick={onClose}>
-      <div className="w-full max-w-md mx-auto bg-white rounded-t-2xl p-4 pb-6" onClick={(e) => e.stopPropagation()}>
-        <div className="w-9 h-1 bg-neutral-300 rounded-full mx-auto mb-3.5" />
+    <BottomSheet onClose={onClose}>
         <p className="text-center text-sm font-medium mb-2.5">내역 수정</p>
 
         <div className="mb-2.5">
@@ -96,7 +95,6 @@ export default function TxEditSheet({ tx, onClose }: { tx: Transaction; onClose:
             <i className="ti ti-check text-lg" aria-hidden="true" /> 저장
           </button>
         </div>
-      </div>
-    </div>
+    </BottomSheet>
   );
 }

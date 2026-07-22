@@ -1,4 +1,5 @@
 import { useState } from "react";
+import BottomSheet from "./BottomSheet";
 import { requestJoin } from "../lib/api";
 
 export default function JoinSheet({ defaultName, onClose }: { defaultName: string; onClose: () => void }) {
@@ -15,9 +16,7 @@ export default function JoinSheet({ defaultName, onClose }: { defaultName: strin
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/40 flex items-end" onClick={onClose}>
-      <div className="w-full max-w-md mx-auto bg-white rounded-t-2xl p-4 pb-6" onClick={(e) => e.stopPropagation()}>
-        <div className="w-9 h-1 bg-neutral-300 rounded-full mx-auto mb-3.5" />
+    <BottomSheet onClose={onClose}>
         {done ? (
           <div className="text-center py-4">
             <i className="ti ti-clock text-3xl text-[color:var(--accent)]" aria-hidden="true" />
@@ -38,7 +37,6 @@ export default function JoinSheet({ defaultName, onClose }: { defaultName: strin
               className="w-full bg-[color:var(--accent)] disabled:opacity-40 text-white rounded-xl py-3 text-sm font-medium">참여 요청 보내기</button>
           </>
         )}
-      </div>
-    </div>
+    </BottomSheet>
   );
 }

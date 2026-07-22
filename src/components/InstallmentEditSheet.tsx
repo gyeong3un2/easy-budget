@@ -1,4 +1,5 @@
 import { useState } from "react";
+import BottomSheet from "./BottomSheet";
 import CommaInput from "./CommaInput";
 import ChipSelect from "./ChipSelect";
 import { useCategories, useCards } from "../hooks/useLiveData";
@@ -27,9 +28,7 @@ export default function InstallmentEditSheet({ title = "할부 추가", initial,
   const endLabel = installmentChargeDate(startDate, months).slice(0, 7);
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/40 flex items-end" onClick={onClose}>
-      <div className="w-full max-w-md mx-auto bg-white rounded-t-2xl p-4 pb-6" onClick={(e) => e.stopPropagation()}>
-        <div className="w-9 h-1 bg-neutral-300 rounded-full mx-auto mb-3.5" />
+    <BottomSheet onClose={onClose}>
         <p className="text-[15px] font-medium mb-3">{title}</p>
 
         <label className="block text-[11px] text-neutral-400 mb-1">이름</label>
@@ -82,7 +81,6 @@ export default function InstallmentEditSheet({ title = "할부 추가", initial,
           className="w-full flex items-center justify-center gap-1.5 bg-[color:var(--accent)] disabled:opacity-40 text-white rounded-xl py-3 text-sm font-medium">
           <i className="ti ti-check text-lg" aria-hidden="true" /> 저장
         </button>
-      </div>
-    </div>
+    </BottomSheet>
   );
 }
