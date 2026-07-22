@@ -11,11 +11,11 @@ import SlideToggle from "./SlideToggle";
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-export default function QuickAddSheet({ onClose, initialDate }: { onClose: () => void; initialDate?: string }) {
+export default function QuickAddSheet({ onClose, initialDate, initialText }: { onClose: () => void; initialDate?: string; initialText?: string }) {
   const categories = useCategories();
   const { cards, members, myMemberId } = useTxFormMeta();
   const [kind, setKind] = useState<TxKind>("expense");
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initialText ?? "");
   const [date, setDate] = useState(initialDate ?? today());
   const [rules, setRules] = useState<CategoryRule[]>([]);
   const [override, setOverride] = useState<string | null>(null);
@@ -87,7 +87,7 @@ export default function QuickAddSheet({ onClose, initialDate }: { onClose: () =>
             options={[{ key: "expense", label: "지출", activeText: "text-red-500" }, { key: "income", label: "수입", activeText: "text-[color:var(--accent)]" }]} />
         </div>
 
-        <input ref={inputRef} value={text} onChange={(e) => { setText(e.target.value); setOverride(null); }}
+        <input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} ref={inputRef} value={text} onChange={(e) => { setText(e.target.value); setOverride(null); }}
           placeholder={isIncome ? "급여 300만" : "스벅 5천"}
           className="w-full px-3.5 py-2.5 border border-[color:var(--accent)] rounded-xl text-[15px] outline-none mb-2" />
 
@@ -109,7 +109,7 @@ export default function QuickAddSheet({ onClose, initialDate }: { onClose: () =>
             <div className="flex items-center gap-2">
               {installmentOn && (
                 <span className="flex items-center gap-1 text-xs text-neutral-500">
-                  <input type="number" min={2} max={60} value={months} onChange={(e) => setMonths(Number(e.target.value) || 2)}
+                  <input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} type="number" inputMode="numeric" min={2} max={60} value={months} onChange={(e) => setMonths(Number(e.target.value) || 2)}
                     className="w-12 text-right border border-neutral-200 rounded px-1.5 py-1 outline-none" />개월
                   <span className="text-[color:var(--accent)] font-medium">· 월 {Math.round((parsed.amount ?? 0) / months).toLocaleString()}</span>
                 </span>
@@ -133,7 +133,7 @@ export default function QuickAddSheet({ onClose, initialDate }: { onClose: () =>
           <div className="mb-2">
             <div className="flex items-center justify-between px-3.5 py-2 bg-white border border-neutral-200 rounded-xl mb-2 text-sm">
               <span className="text-neutral-500">날짜</span>
-              <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="text-right outline-none" />
+              <input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} type="date" value={date} onChange={(e) => setDate(e.target.value)} className="text-right outline-none" />
             </div>
             {!isIncome && cards.length > 0 && (
               <div className="mb-2">
