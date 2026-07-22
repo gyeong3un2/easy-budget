@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useTransactions, useCurrentLedger, useCategories, useIncomeSources, useCards, useSubscriptions } from "../hooks/useLiveData";
+import { useTransactions, useCurrentLedger, useCategories, useIncomeSources, useCards, useSubscriptions, useInstallments } from "../hooks/useLiveData";
 import { monthlyTotal, topCategories, incomeRatio, monthlyIncomeSum } from "../lib/aggregate";
 import { fixedTotalForMonth } from "../lib/subscriptions";
+import { isInstallmentChargedIn } from "../lib/installments";
 import { upcomingCardAlerts } from "../lib/billing";
 import LedgerSwitcher from "../components/LedgerSwitcher";
 import QuickAddSheet from "../components/QuickAddSheet";
@@ -27,6 +28,8 @@ export default function Home() {
   const spent = monthlyTotal(txs, y, m);
   const subscriptions = useSubscriptions();
   const subsThisMonth = fixedTotalForMonth(subscriptions, y, m);
+  const installments = useInstallments();
+  const instThisMonth = installments.filter((it) => isInstallmentChargedIn(it.startDate, it.months, y, m)).reduce((s, it) => s + it.monthlyAmount, 0);
   const prev = monthlyTotal(txs, m === 1 ? y - 1 : y, m === 1 ? 12 : m - 1);
   const pct = prev > 0 ? Math.round(((spent - prev) / prev) * 100) : 0;
   const ratio = incomeRatio(spent, income);
@@ -120,6 +123,21 @@ export default function Home() {
             <p className="text-[13px] font-medium text-[color:var(--accent)]">고정 지출 추가</p>
             <p className="text-[11px] text-neutral-400">넷플릭스·월세·용돈 등 매월 나가는 돈</p>
           </div>
+          <i className="ti ti-chevron-right text-neutral-300 text-lg" aria-hidden="true" />
+        </button>
+      )}
+
+      {installments.length > 0 && (
+        <button onClick={() => nav("/installments")}
+          className="w-full mt-3 bg-white border border-neutral-200 rounded-xl p-3.5 flex items-center gap-3">
+          <div className="w-9 h-9 rounded-[10px] bg-[color:var(--bg-accent)] flex items-center justify-center shrink-0">
+            <i className="ti ti-calendar-repeat text-lg text-[color:var(--accent)]" aria-hidden="true" />
+          </div>
+          <div className="flex-1 min-w-0 text-left">
+            <p className="text-[13px] font-medium">할부</p>
+            <p className="text-[11px] text-neutral-400">{installments.length}건 · 이번 달</p>
+          </div>
+          <span className="text-[13px] font-medium">{instThisMonth > 0 ? `${instThisMonth.toLocaleString()}원` : "없음"}</span>
           <i className="ti ti-chevron-right text-neutral-300 text-lg" aria-hidden="true" />
         </button>
       )}
