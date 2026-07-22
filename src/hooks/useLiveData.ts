@@ -88,31 +88,36 @@ export function useCurrentLedger(): Ledger | undefined {
   return ledger;
 }
 
+let ledgersCache: Ledger[] | undefined;
 export function useLedgers(): Ledger[] {
-  const [rows, setRows] = useState<Ledger[]>([]);
+  const [rows, setRows] = useState<Ledger[]>(() => ledgersCache ?? []);
   useEffect(() => {
     let alive = true;
     const fetchRows = async () => {
       const { data } = await supabase.from("ledgers").select("*").order("createdAt");
-      if (alive) setRows((data as Ledger[]) ?? []);
+      if (!alive) return;
+      const arr = (data as Ledger[]) ?? [];
+      ledgersCache = arr;
+      setRows(arr);
     };
-    fetchRows();
-    // 가계부 목록 변경은 드물고 내 작업은 datachange로 즉시 반영되므로 realtime 채널 없이 refetch만
-    const onFocus = () => { if (document.visibilityState === "visible") fetchRows(); };
+    if (ledgersCache) setRows(ledgersCache);
+    else fetchRows();
+    // 캐시 유지. 내 작업(datachange)·새로고침 버튼 시에만 refetch. (화면 복귀 자동 refetch 제거)
     window.addEventListener("datachange", fetchRows);
-    document.addEventListener("visibilitychange", onFocus);
-    return () => { alive = false; window.removeEventListener("datachange", fetchRows); document.removeEventListener("visibilitychange", onFocus); };
+    return () => { alive = false; window.removeEventListener("datachange", fetchRows); };
   }, []);
   return rows;
 }
 
 // 전환 시트용: 가계부별 멤버 수 / 내 역할·별명 / 대기중 참여요청 수.
 // ledger_members·join_requests는 RLS로 내가 접근 가능한 범위만 반환된다.
+const ledgerMetaCache = new Map<string, Record<string, LedgerMeta>>();
 export function useLedgerMeta(): Record<string, LedgerMeta> {
   const [uid, setUid] = useState<string | null>(null);
   useEffect(() => { supabase.auth.getUser().then(({ data }) => setUid(data.user?.id ?? null)); }, []);
   const [meta, setMeta] = useState<Record<string, LedgerMeta>>({});
   useEffect(() => {
+    if (!uid) return;
     let alive = true;
     const fetchMeta = async () => {
       const [mres, jres] = await Promise.all([
@@ -129,14 +134,16 @@ export function useLedgerMeta(): Record<string, LedgerMeta> {
         const e = (m[r.ledgerId] ??= { count: 0, pending: 0 });
         e.pending++;
       }
-      if (alive) setMeta(m);
+      if (!alive) return;
+      ledgerMetaCache.set(uid, m);
+      setMeta(m);
     };
-    fetchMeta();
-    // 전환 시트는 열 때마다 새로 마운트되어 fetch 되므로 realtime 채널 없이 datachange/포커스 refetch만
-    const onFocus = () => { if (document.visibilityState === "visible") fetchMeta(); };
+    // 캐시 히트면 즉시 반영, 미스면 fetch. datachange·새로고침 버튼 시에만 refetch. (focus refetch 제거)
+    const cached = ledgerMetaCache.get(uid);
+    if (cached) setMeta(cached);
+    else fetchMeta();
     window.addEventListener("datachange", fetchMeta);
-    document.addEventListener("visibilitychange", onFocus);
-    return () => { alive = false; window.removeEventListener("datachange", fetchMeta); document.removeEventListener("visibilitychange", onFocus); };
+    return () => { alive = false; window.removeEventListener("datachange", fetchMeta); };
   }, [uid]);
   return meta;
 }
