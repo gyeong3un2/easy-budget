@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { addSubscription, updateSubscription, deleteSubscription } from "../lib/api";
+import { addSubscription, updateSubscription, deleteSubscription, catchUpSubscriptions } from "../lib/api";
 import { useSubscriptions, useCurrentLedgerId, useCards } from "../hooks/useLiveData";
 import { fixedTotalForMonth, subscriptionScheduleLabel, chargedInMonth } from "../lib/subscriptions";
 import SubscriptionEditSheet from "../components/SubscriptionEditSheet";
 import Header from "../components/Header";
 
 const pad = (n: number) => String(n).padStart(2, "0");
-type Editing = { id?: string; name: string; amount: number; intervalMonths: number; startDate: string; cardId?: string } | null;
+type Editing = { id?: string; name: string; amount: number; intervalMonths: number; startDate: string; cardId?: string; category?: string } | null;
 
 export default function Subscriptions() {
   const nav = useNavigate();
@@ -55,7 +55,7 @@ export default function Subscriptions() {
                   <p className="text-[11px] text-neutral-400">{subscriptionScheduleLabel(s.intervalMonths, s.startDate)}{cardName(s.cardId) && ` · ${cardName(s.cardId)}`}{due ? "" : " · 이번 달 아님"}</p>
                 </div>
                 <span className="text-sm font-medium">{s.amount.toLocaleString()}</span>
-                <button aria-label="수정" onClick={() => setEditing({ id: s.id, name: s.name, amount: s.amount, intervalMonths: s.intervalMonths, startDate: s.startDate, cardId: s.cardId })}>
+                <button aria-label="수정" onClick={() => setEditing({ id: s.id, name: s.name, amount: s.amount, intervalMonths: s.intervalMonths, startDate: s.startDate, cardId: s.cardId, category: s.category })}>
                   <i className="ti ti-edit text-neutral-400 text-base" aria-hidden="true" />
                 </button>
                 <button aria-label="삭제" onClick={() => deleteSubscription(s.id!)}>
@@ -75,10 +75,12 @@ export default function Subscriptions() {
           initialIntervalMonths={editing.intervalMonths}
           initialStartDate={editing.startDate}
           initialCardId={editing.cardId}
+          initialCategory={editing.category}
           onClose={() => setEditing(null)}
-          onSave={async (name, amount, intervalMonths, startDate, cardId) => {
-            if (editing.id == null) { if (lid) await addSubscription(lid, name, amount, intervalMonths, startDate, cardId); }
-            else await updateSubscription(editing.id, { name, amount, intervalMonths, startDate, cardId: cardId ?? null });
+          onSave={async (name, amount, intervalMonths, startDate, cardId, category) => {
+            if (editing.id == null) {
+              if (lid) { await addSubscription(lid, name, amount, intervalMonths, startDate, cardId, category); await catchUpSubscriptions(lid); }
+            } else await updateSubscription(editing.id, { name, amount, intervalMonths, startDate, cardId: cardId ?? null, category });
             setEditing(null);
           }}
         />

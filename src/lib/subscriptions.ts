@@ -28,3 +28,11 @@ export function subscriptionScheduleLabel(intervalMonths: number, startDate: str
   if (intervalMonths === 12) return `매년 ${m}월 ${d}일`;
   return `${intervalMonths}개월마다 · ${d}일`;
 }
+
+// (year,month)의 청구일: 시작일의 '일'을 그 달에 적용(월말 초과 시 말일 클램프).
+export function subscriptionChargeDate(startDate: string, year: number, month: number): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const d = Number(startDate.split("-")[2]);
+  const lastDay = new Date(year, month, 0).getDate();
+  return `${year}-${pad(month)}-${pad(Math.min(d, lastDay))}`;
+}

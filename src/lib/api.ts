@@ -3,6 +3,7 @@ import { Transaction, CategoryRule, Ledger, Card, LedgerMember, JoinRequest, Cat
 import { DEFAULT_RULES, DEFAULT_CATEGORIES } from "./defaults";
 import { pickLedgerId } from "./ledgerPrefs";
 import { dueInstallmentSeqs, installmentChargeDate } from "./installments";
+import { chargedInMonth, subscriptionChargeDate } from "./subscriptions";
 
 const CUR_KEY = "sb.currentLedgerId";
 const DEF_KEY = "sb.defaultLedgerId";
@@ -238,8 +239,37 @@ export async function listSubscriptions(ledgerId: string): Promise<Subscription[
   const { data } = await supabase.from("subscriptions").select("*").eq("ledgerId", ledgerId);
   return data ?? [];
 }
-export async function addSubscription(ledgerId: string, name: string, amount: number, intervalMonths: number, startDate: string, cardId?: string) {
-  await supabase.from("subscriptions").insert({ ledgerId, name, amount, intervalMonths, startDate, cardId: cardId ?? null }); touch();
+export async function addSubscription(ledgerId: string, name: string, amount: number, intervalMonths: number, startDate: string, cardId?: string, category?: string) {
+  await supabase.from("subscriptions").insert({ ledgerId, name, amount, intervalMonths, startDate, cardId: cardId ?? null, category: category ?? null }); touch();
+}
+
+// 고정지출을 실제 지출 거래로 기록: 이번 달 청구분 중 아직 안 만든 것만 생성(과거 백필 없음).
+export async function catchUpSubscriptions(ledgerId: string): Promise<void> {
+  const now = new Date();
+  const y = now.getFullYear(), m = now.getMonth() + 1;
+  const subs = await listSubscriptions(ledgerId);
+  if (subs.length === 0) return;
+  const createdBy = await getMyMemberId(ledgerId);
+  const cards = await listCards(ledgerId);
+  const isCredit = (id?: string) => cards.find((c) => c.id === id)?.type === "credit";
+  const monthPrefix = `${y}-${String(m).padStart(2, "0")}`;
+  const { data } = await supabase.from("transactions")
+    .select("subscriptionId,date").eq("ledgerId", ledgerId).not("subscriptionId", "is", null);
+  const recorded = new Set(((data ?? []) as { subscriptionId: string; date: string }[])
+    .filter((r) => r.date.startsWith(monthPrefix)).map((r) => r.subscriptionId));
+  const rows: Omit<Transaction, "id" | "createdAt">[] = [];
+  for (const s of subs) {
+    if (!chargedInMonth(s, y, m) || recorded.has(s.id!)) continue;
+    rows.push({
+      ledgerId, kind: "expense", amount: s.amount,
+      description: s.name, category: s.category || "기타",
+      rawText: "", date: subscriptionChargeDate(s.startDate, y, m),
+      createdBy, participantMemberIds: [],
+      cardId: s.cardId, settlement: isCredit(s.cardId) ? "pending" : undefined,
+      subscriptionId: s.id,
+    });
+  }
+  if (rows.length) { await supabase.from("transactions").insert(rows); touch(); }
 }
 export async function updateSubscription(id: string, patch: Omit<Partial<Subscription>, "cardId"> & { cardId?: string | null }) {
   await supabase.from("subscriptions").update(patch).eq("id", id); touch();

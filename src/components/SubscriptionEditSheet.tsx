@@ -1,7 +1,7 @@
 import { useState } from "react";
 import CommaInput from "./CommaInput";
 import ChipSelect from "./ChipSelect";
-import { useCards } from "../hooks/useLiveData";
+import { useCards, useCategories } from "../hooks/useLiveData";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 type Mode = "monthly" | "yearly" | "custom";
@@ -13,7 +13,7 @@ const MODES: { key: Mode; label: string }[] = [
 
 // 고정 지출 항목 추가/수정 시트 (이름 · 금액 · 주기 · 기준 결제일)
 export default function SubscriptionEditSheet({
-  title, initialName, initialAmount, initialIntervalMonths, initialStartDate, initialCardId, onClose, onSave,
+  title, initialName, initialAmount, initialIntervalMonths, initialStartDate, initialCardId, initialCategory, onClose, onSave,
 }: {
   title: string;
   initialName: string;
@@ -21,11 +21,15 @@ export default function SubscriptionEditSheet({
   initialIntervalMonths: number;
   initialStartDate: string;
   initialCardId?: string;
+  initialCategory?: string;
   onClose: () => void;
-  onSave: (name: string, amount: number, intervalMonths: number, startDate: string, cardId?: string) => void | Promise<void>;
+  onSave: (name: string, amount: number, intervalMonths: number, startDate: string, cardId: string | undefined, category: string) => void | Promise<void>;
 }) {
   const cards = useCards();
+  const categories = useCategories();
   const [cardId, setCardId] = useState<string | undefined>(initialCardId);
+  const [category, setCategory] = useState(initialCategory ?? "");
+  const cat = category || categories[0]?.name || "기타";
   const now = new Date();
   const curY = now.getFullYear();
   const curM = now.getMonth() + 1;
@@ -116,6 +120,16 @@ export default function SubscriptionEditSheet({
           </div>
         )}
 
+        {categories.length > 0 && (
+          <>
+            <label className="block text-[11px] text-neutral-400 mb-1">분류</label>
+            <div className="mb-3">
+              <ChipSelect options={categories.map((c) => ({ id: c.name, label: c.name }))}
+                isActive={(id) => id === cat} onPick={setCategory} />
+            </div>
+          </>
+        )}
+
         {cards.length > 0 && (
           <>
             <label className="block text-[11px] text-neutral-400 mb-1">자동이체 출금처</label>
@@ -126,7 +140,7 @@ export default function SubscriptionEditSheet({
           </>
         )}
 
-        <button onClick={() => { if (valid) { const c = compute(); onSave(name.trim(), amount, c.intervalMonths, c.startDate, cardId); } }} disabled={!valid}
+        <button onClick={() => { if (valid) { const c = compute(); onSave(name.trim(), amount, c.intervalMonths, c.startDate, cardId, cat); } }} disabled={!valid}
           className="w-full flex items-center justify-center gap-1.5 bg-[color:var(--accent)] disabled:opacity-40 text-white rounded-xl py-3 text-sm font-medium">
           <i className="ti ti-check text-lg" aria-hidden="true" /> 저장
         </button>

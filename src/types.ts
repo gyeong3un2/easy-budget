@@ -18,6 +18,7 @@ export interface Transaction {
   settlement?: Settlement; // 신용카드일 때만 의미
   installmentId?: string;   // 할부 거래면 소속 할부 id
   installmentSeq?: number;  // 몇 번째 납입(1-based)
+  subscriptionId?: string;  // 고정지출에서 자동 생성된 거래면 소속 구독 id
 }
 
 export interface CategoryRule {
@@ -59,7 +60,8 @@ export interface Subscription {
   amount: number;          // 1회 청구액
   intervalMonths: number;  // 1=매월, 3=분기, 12=매년, N=직접
   startDate: string;       // yyyy-mm-dd, 기준 결제일
-  cardId?: string;         // 자동이체 출금처(카드) — 표시용
+  cardId?: string;         // 자동이체 출금처(카드)
+  category?: string;       // 생성되는 지출 거래의 카테고리
 }
 
 export interface Installment {

@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vitest";
-import { chargedInMonth, fixedTotalForMonth, intervalLabel, subscriptionScheduleLabel } from "./subscriptions";
+import { chargedInMonth, fixedTotalForMonth, intervalLabel, subscriptionScheduleLabel, subscriptionChargeDate } from "./subscriptions";
 import { Subscription } from "../types";
 
 const sub = (p: Partial<Subscription>): Subscription => ({
@@ -60,5 +60,12 @@ describe("subscriptionScheduleLabel", () => {
     expect(subscriptionScheduleLabel(1, "2026-07-17")).toBe("매월 17일");
     expect(subscriptionScheduleLabel(12, "2026-03-15")).toBe("매년 3월 15일");
     expect(subscriptionScheduleLabel(3, "2026-05-10")).toBe("3개월마다 · 10일");
+  });
+});
+
+describe("subscriptionChargeDate", () => {
+  test("해당 연·월 + 시작일의 일(월말 클램프)", () => {
+    expect(subscriptionChargeDate("2026-05-25", 2026, 7)).toBe("2026-07-25");
+    expect(subscriptionChargeDate("2026-01-31", 2026, 2)).toBe("2026-02-28");
   });
 });

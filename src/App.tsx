@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Routes, Route } from "react-router-dom";
-import { catchUpInstallments } from "./lib/api";
+import { catchUpInstallments, catchUpSubscriptions } from "./lib/api";
 import { useAuth } from "./lib/auth";
 import { useApprovedJoinRedirect, useLedgerGate } from "./hooks/useLiveData";
 import Login from "./screens/Login";
@@ -23,7 +23,7 @@ export default function App() {
   const [sheetOpen, setSheetOpen] = useState(false);
   useApprovedJoinRedirect();
   const gate = useLedgerGate(session?.user?.id);
-  useEffect(() => { if (gate.id) catchUpInstallments(gate.id); }, [gate.id]);
+  useEffect(() => { if (gate.id) { catchUpInstallments(gate.id); catchUpSubscriptions(gate.id); } }, [gate.id]);
   if (loading) return <div className="min-h-screen" />;
   if (!session || recovery) return <Login />;
   if (!gate.ready) return <div className="min-h-screen" />;

@@ -93,11 +93,6 @@ export default function Home() {
             지난달보다 {pct >= 0 ? "+" : ""}{pct}%
           </p>
         )}
-        {subsThisMonth > 0 && (
-          <p className="text-[11px] text-neutral-400 mt-2 pt-2 border-t border-neutral-100">
-            고정 지출 포함 <span className="text-neutral-600 font-medium">{(spent + subsThisMonth).toLocaleString()}원</span>
-          </p>
-        )}
       </div>
 
       {subscriptions.length > 0 ? (
