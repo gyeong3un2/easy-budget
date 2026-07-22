@@ -20,3 +20,11 @@ export function intervalLabel(sub: Subscription): string {
   if (sub.intervalMonths === 12) return "매년";
   return `${sub.intervalMonths}개월마다`;
 }
+
+// 결제 시점 라벨: 매월 D일 / 매년 M월 D일 / N개월마다 · D일.
+export function subscriptionScheduleLabel(intervalMonths: number, startDate: string): string {
+  const [, m, d] = startDate.split("-").map(Number);
+  if (intervalMonths === 1) return `매월 ${d}일`;
+  if (intervalMonths === 12) return `매년 ${m}월 ${d}일`;
+  return `${intervalMonths}개월마다 · ${d}일`;
+}

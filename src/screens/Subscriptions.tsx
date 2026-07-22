@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { addSubscription, updateSubscription, deleteSubscription } from "../lib/api";
 import { useSubscriptions, useCurrentLedgerId, useCards } from "../hooks/useLiveData";
-import { fixedTotalForMonth, intervalLabel, chargedInMonth } from "../lib/subscriptions";
+import { fixedTotalForMonth, subscriptionScheduleLabel, chargedInMonth } from "../lib/subscriptions";
 import SubscriptionEditSheet from "../components/SubscriptionEditSheet";
 import Header from "../components/Header";
 
@@ -52,7 +52,7 @@ export default function Subscriptions() {
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="truncate">{s.name}</p>
-                  <p className="text-[11px] text-neutral-400">{intervalLabel(s)}{cardName(s.cardId) && ` · ${cardName(s.cardId)}`}{due ? "" : " · 이번 달 아님"}</p>
+                  <p className="text-[11px] text-neutral-400">{subscriptionScheduleLabel(s.intervalMonths, s.startDate)}{cardName(s.cardId) && ` · ${cardName(s.cardId)}`}{due ? "" : " · 이번 달 아님"}</p>
                 </div>
                 <span className="text-sm font-medium">{s.amount.toLocaleString()}</span>
                 <button aria-label="수정" onClick={() => setEditing({ id: s.id, name: s.name, amount: s.amount, intervalMonths: s.intervalMonths, startDate: s.startDate, cardId: s.cardId })}>

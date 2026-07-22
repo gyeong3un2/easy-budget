@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vitest";
-import { chargedInMonth, fixedTotalForMonth, intervalLabel } from "./subscriptions";
+import { chargedInMonth, fixedTotalForMonth, intervalLabel, subscriptionScheduleLabel } from "./subscriptions";
 import { Subscription } from "../types";
 
 const sub = (p: Partial<Subscription>): Subscription => ({
@@ -52,5 +52,13 @@ describe("intervalLabel", () => {
     expect(intervalLabel(sub({ intervalMonths: 1 }))).toBe("매월");
     expect(intervalLabel(sub({ intervalMonths: 12 }))).toBe("매년");
     expect(intervalLabel(sub({ intervalMonths: 3 }))).toBe("3개월마다");
+  });
+});
+
+describe("subscriptionScheduleLabel", () => {
+  test("매월은 일, 매년은 월·일, N개월은 주기·일", () => {
+    expect(subscriptionScheduleLabel(1, "2026-07-17")).toBe("매월 17일");
+    expect(subscriptionScheduleLabel(12, "2026-03-15")).toBe("매년 3월 15일");
+    expect(subscriptionScheduleLabel(3, "2026-05-10")).toBe("3개월마다 · 10일");
   });
 });
