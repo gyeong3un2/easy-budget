@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTransactions, useCurrentLedger, useCategories, useIncomeSources, useCards, useSubscriptions } from "../hooks/useLiveData";
 import { monthlyTotal, topCategories, incomeRatio, monthlyIncomeSum } from "../lib/aggregate";
+import { fixedTotalForMonth } from "../lib/subscriptions";
 import { upcomingCardAlerts } from "../lib/billing";
 import LedgerSwitcher from "../components/LedgerSwitcher";
 import QuickAddSheet from "../components/QuickAddSheet";
@@ -24,7 +25,7 @@ export default function Home() {
   const income = fixedIncome + monthlyIncomeSum(txs, y, m);
   const spent = monthlyTotal(txs, y, m);
   const subscriptions = useSubscriptions();
-  const subsTotal = subscriptions.reduce((s, x) => s + x.amount, 0);
+  const subsThisMonth = fixedTotalForMonth(subscriptions, y, m);
   const prev = monthlyTotal(txs, m === 1 ? y - 1 : y, m === 1 ? 12 : m - 1);
   const pct = prev > 0 ? Math.round(((spent - prev) / prev) * 100) : 0;
   const ratio = incomeRatio(spent, income);
@@ -79,8 +80,7 @@ export default function Home() {
           </div>
         ) : (
         <>
-        <div className="bg-white border border-neutral-200 rounded-xl p-5">
-        <div className="text-center">
+        <div className="bg-white border border-neutral-200 rounded-xl p-5 text-center">
         <p className="text-[13px] text-neutral-500">이번 달 쓴 돈</p>
         <p className="text-3xl font-medium tracking-tight">{spent.toLocaleString()}<span className="text-lg text-neutral-500">원</span></p>
         {prev > 0 && (
@@ -88,19 +88,39 @@ export default function Home() {
             지난달보다 {pct >= 0 ? "+" : ""}{pct}%
           </p>
         )}
-        </div>
-        {subsTotal > 0 && (
-          <button onClick={() => nav("/subscriptions")} className="w-full mt-3 pt-3 border-t border-neutral-100 flex flex-col gap-1">
-            <span className="flex items-center justify-between text-[13px] text-neutral-500">
-              <span className="flex items-center gap-1"><i className="ti ti-repeat text-sm" aria-hidden="true" /> 고정 지출(구독)</span>
-              <span>+{subsTotal.toLocaleString()}</span>
-            </span>
-            <span className="flex items-center justify-between text-sm font-medium">
-              <span>합계</span><span>{(spent + subsTotal).toLocaleString()}원</span>
-            </span>
-          </button>
+        {subsThisMonth > 0 && (
+          <p className="text-[11px] text-neutral-400 mt-2 pt-2 border-t border-neutral-100">
+            고정 지출 포함 <span className="text-neutral-600 font-medium">{(spent + subsThisMonth).toLocaleString()}원</span>
+          </p>
         )}
       </div>
+
+      {subscriptions.length > 0 ? (
+        <button onClick={() => nav("/subscriptions")}
+          className="w-full mt-3 bg-white border border-neutral-200 rounded-xl p-3.5 flex items-center gap-3">
+          <div className="w-9 h-9 rounded-[10px] bg-[color:var(--bg-accent)] flex items-center justify-center shrink-0">
+            <i className="ti ti-repeat text-lg text-[color:var(--accent)]" aria-hidden="true" />
+          </div>
+          <div className="flex-1 min-w-0 text-left">
+            <p className="text-[13px] font-medium">고정 지출</p>
+            <p className="text-[11px] text-neutral-400">{subscriptions.length}건 · 이번 달 청구</p>
+          </div>
+          <span className="text-[13px] font-medium">{subsThisMonth > 0 ? `${subsThisMonth.toLocaleString()}원` : "없음"}</span>
+          <i className="ti ti-chevron-right text-neutral-300 text-lg" aria-hidden="true" />
+        </button>
+      ) : (
+        <button onClick={() => nav("/subscriptions")}
+          className="w-full mt-3 bg-white border border-dashed border-neutral-300 rounded-xl p-3.5 flex items-center gap-3">
+          <div className="w-8 h-8 rounded-[9px] bg-neutral-100 flex items-center justify-center shrink-0">
+            <i className="ti ti-plus text-lg text-[color:var(--accent)]" aria-hidden="true" />
+          </div>
+          <div className="flex-1 min-w-0 text-left">
+            <p className="text-[13px] font-medium text-[color:var(--accent)]">고정 지출 추가</p>
+            <p className="text-[11px] text-neutral-400">넷플릭스·월세·용돈 등 매월 나가는 돈</p>
+          </div>
+          <i className="ti ti-chevron-right text-neutral-300 text-lg" aria-hidden="true" />
+        </button>
+      )}
 
       {income > 0 && (
         <div className="bg-white border border-neutral-200 rounded-xl p-4 mt-3">
