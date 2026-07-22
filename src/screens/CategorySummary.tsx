@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTransactions } from "../hooks/useLiveData";
 import { monthlyTotal, monthlyTrend, fixedVsVariable, biggestCategoryChange } from "../lib/aggregate";
 import CategoryDonutList from "../components/CategoryDonutList";
@@ -11,6 +11,8 @@ export default function CategorySummary() {
   const curY = now.getFullYear();
   const curM = now.getMonth() + 1;
   const [sel, setSel] = useState({ y: curY, m: curM });
+  const [drawn, setDrawn] = useState(false);
+  useEffect(() => { const id = requestAnimationFrame(() => setDrawn(true)); return () => cancelAnimationFrame(id); }, []);
 
   const trend = monthlyTrend(txs, curY, curM, 6);
   const maxTrend = Math.max(1, ...trend.map((t) => t.total));
@@ -51,14 +53,16 @@ export default function CategorySummary() {
             <p className="text-[11px] text-neutral-400 mt-1.5 pt-2 border-t border-neutral-100">이 중 구독·할부 <b className="text-neutral-600">{fv.fixed.toLocaleString()}원</b> · {fixedPct}%</p>
           )}
           <svg viewBox={`0 0 ${W} ${H + 6}`} className="w-full h-[58px] mt-3">
-            <polyline points={pts.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-            {selPt && <circle cx={selPt.x} cy={selPt.y} r="4.5" fill="var(--accent)" />}
+            <polyline points={pts.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
+              pathLength={100} strokeDasharray={100} strokeDashoffset={drawn ? 0 : 100} style={{ transition: "stroke-dashoffset 0.7s ease-out" }} />
+            {selPt && <circle cx={selPt.x} cy={selPt.y} r="4.5" fill="var(--accent)"
+              style={{ transition: "cx 0.35s ease-out, cy 0.35s ease-out, opacity 0.3s ease-out 0.4s", opacity: drawn ? 1 : 0 }} />}
           </svg>
           <div className="flex justify-between gap-1">
             {trend.map((t) => {
               const on = t.year === sel.y && t.month === sel.m;
               return <button key={`${t.year}-${t.month}`} onClick={() => setSel({ y: t.year, m: t.month })}
-                className={`flex-1 text-center text-[10px] ${on ? "text-[color:var(--accent)] font-medium" : "text-neutral-400"}`}>{t.month}월</button>;
+                className={`flex-1 text-center text-[10px] transition-colors ${on ? "text-[color:var(--accent)] font-medium" : "text-neutral-400"}`}>{t.month}월</button>;
             })}
           </div>
         </div>
