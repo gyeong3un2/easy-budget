@@ -6,6 +6,7 @@ import { useCategories } from "../hooks/useLiveData";
 import { useTxFormMeta } from "../hooks/useTxFormMeta";
 import { CategoryRule, TxKind } from "../types";
 import ChipSelect from "./ChipSelect";
+import SlideToggle from "./SlideToggle";
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -77,17 +78,14 @@ export default function QuickAddSheet({ onClose, initialDate }: { onClose: () =>
     onClose();
   }
 
-  const tab = (active: boolean, color: string) =>
-    `flex-1 text-center text-xs py-1.5 rounded-full ${active ? `bg-white font-medium ${color}` : "text-neutral-400"}`;
-
   return (
     <div className="fixed inset-0 z-50 bg-black/40 flex items-end" onClick={onClose}>
       <div className="w-full max-w-md mx-auto bg-white rounded-t-2xl p-4 pb-6" onClick={(e) => e.stopPropagation()}>
         <div className="w-9 h-1 bg-neutral-300 rounded-full mx-auto mb-3.5" />
 
-        <div className="flex gap-1 bg-neutral-100 rounded-full p-1 mb-2.5">
-          <button className={tab(!isIncome, "text-red-500")} onClick={() => setKind("expense")}>지출</button>
-          <button className={tab(isIncome, "text-[color:var(--accent)]")} onClick={() => setKind("income")}>수입</button>
+        <div className="mb-2.5">
+          <SlideToggle value={kind} onChange={setKind}
+            options={[{ key: "expense", label: "지출", activeText: "text-red-500" }, { key: "income", label: "수입", activeText: "text-[color:var(--accent)]" }]} />
         </div>
 
         <input ref={inputRef} value={text} onChange={(e) => { setText(e.target.value); setOverride(null); }}
