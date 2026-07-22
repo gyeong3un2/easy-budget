@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTransactions } from "../hooks/useLiveData";
 import { categoryBreakdown, monthlyTotal, topNWithRest } from "../lib/aggregate";
 import { Transaction } from "../types";
@@ -14,8 +14,6 @@ export default function CategoryDonutList({ year, month }: { year: number; month
   const txs = useTransactions();
   const [expanded, setExpanded] = useState<string | null>(null);
   const [detailTx, setDetailTx] = useState<Transaction | null>(null);
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => { const id = requestAnimationFrame(() => setMounted(true)); return () => cancelAnimationFrame(id); }, []);
 
   const monthPrefix = `${year}-${pad(month)}`;
   const breakdown = categoryBreakdown(txs, year, month);
@@ -43,8 +41,7 @@ export default function CategoryDonutList({ year, month }: { year: number; month
   return (
     <div className="bg-white border border-neutral-200 rounded-xl p-4">
       <div className="flex items-center gap-4 mb-3">
-        <svg viewBox="0 0 42 42" className="w-[78px] h-[78px] shrink-0"
-          style={{ transition: "transform 0.4s ease-out, opacity 0.4s ease-out", transformOrigin: "center", transform: mounted ? "scale(1)" : "scale(0.8)", opacity: mounted ? 1 : 0 }}>
+        <svg viewBox="0 0 42 42" className="w-[78px] h-[78px] shrink-0">
           {arcs.map((a, i) => (
             <circle key={i} cx="21" cy="21" r="15.915" fill="none" stroke={a.color} strokeWidth="7"
               pathLength={100} strokeDasharray={`${a.pct} ${100 - a.pct}`} strokeDashoffset={-a.offset}
@@ -67,19 +64,21 @@ export default function CategoryDonutList({ year, month }: { year: number; month
                 <span className="font-medium min-w-[56px] text-right">{amount.toLocaleString()}</span>
                 <i className={`ti ti-chevron-${open ? "up" : "down"} text-sm text-neutral-300`} aria-hidden="true" />
               </button>
-              {open && (
-                <div className="pb-2 pl-4 flex flex-col gap-2">
-                  {txOf(category).map((t) => (
-                    <button key={t.id} className="w-full flex items-center gap-2 text-left" onClick={() => setDetailTx(t)}>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-[13px] truncate">{t.description || "(내용 없음)"}</p>
-                        <p className="text-[11px] text-neutral-400">{t.date.slice(5)}</p>
-                      </div>
-                      <span className="text-[13px] font-medium">-{t.amount.toLocaleString()}</span>
-                    </button>
-                  ))}
+              <div className="grid transition-[grid-template-rows] duration-300 ease-out" style={{ gridTemplateRows: open ? "1fr" : "0fr" }}>
+                <div className="overflow-hidden">
+                  <div className="pb-2 pl-4 flex flex-col gap-2">
+                    {txOf(category).map((t) => (
+                      <button key={t.id} className="w-full flex items-center gap-2 text-left" onClick={() => setDetailTx(t)}>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-[13px] truncate">{t.description || "(내용 없음)"}</p>
+                          <p className="text-[11px] text-neutral-400">{t.date.slice(5)}</p>
+                        </div>
+                        <span className="text-[13px] font-medium">-{t.amount.toLocaleString()}</span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              )}
+              </div>
             </div>
           );
         })}

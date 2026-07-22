@@ -45,19 +45,21 @@ export default function MonthCategoryList({ year, month }: { year: number; month
                   <div className="h-full rounded-full" style={{ width: `${maxCat ? (amount / maxCat) * 100 : 0}%`, background: "var(--accent)" }} />
                 </div>
               </button>
-              {open && (
-                <div className="mt-2.5 pt-2.5 border-t border-neutral-200 flex flex-col gap-2">
-                  {txOf(category).map((t) => (
-                    <button key={t.id} className="w-full flex items-center gap-2 text-left" onClick={() => setDetailTx(t)}>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-[13px] truncate">{t.description || "(내용 없음)"}</p>
-                        <p className="text-[11px] text-neutral-400">{t.date.slice(5)}</p>
-                      </div>
-                      <span className="text-[13px] font-medium">-{t.amount.toLocaleString()}</span>
-                    </button>
-                  ))}
+              <div className="grid transition-[grid-template-rows] duration-300 ease-out" style={{ gridTemplateRows: open ? "1fr" : "0fr" }}>
+                <div className="overflow-hidden">
+                  <div className="mt-2.5 pt-2.5 border-t border-neutral-200 flex flex-col gap-2">
+                    {txOf(category).map((t) => (
+                      <button key={t.id} className="w-full flex items-center gap-2 text-left" onClick={() => setDetailTx(t)}>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-[13px] truncate">{t.description || "(내용 없음)"}</p>
+                          <p className="text-[11px] text-neutral-400">{t.date.slice(5)}</p>
+                        </div>
+                        <span className="text-[13px] font-medium">-{t.amount.toLocaleString()}</span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              )}
+              </div>
             </div>
           );
         })}

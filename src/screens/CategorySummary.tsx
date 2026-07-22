@@ -27,14 +27,21 @@ export default function CategorySummary() {
   const fixedPct = total ? Math.round((fv.fixed / total) * 100) : 0;
   const insight = biggestCategoryChange(txs, sel.y, sel.m);
 
-  const W = 300, H = 60, PADX = 10, PADY = 6;
+  const W = 300, H = 60, PADY = 6;
   const n = trend.length;
+  // x는 월 라벨(균등 6칸)의 각 칸 중앙에 맞춘다.
   const pts = trend.map((t, i) => ({
-    x: n === 1 ? W / 2 : PADX + (i / (n - 1)) * (W - PADX * 2),
+    x: ((i + 0.5) / n) * W,
     y: H - PADY - (t.total / maxTrend) * (H - PADY * 2),
     t,
   }));
-  const selPt = pts.find((p) => p.t.year === sel.y && p.t.month === sel.m);
+  const pathD = "M " + pts.map((p) => `${p.x} ${p.y}`).join(" L ");
+  // 누적 길이로 선택 점의 경로상 위치(%) 계산 → 점이 선을 타고 이동
+  const segLen = pts.map((p, i) => (i === 0 ? 0 : Math.hypot(p.x - pts[i - 1].x, p.y - pts[i - 1].y)));
+  const cum = segLen.reduce<number[]>((a, l, i) => [...a, (a[i - 1] ?? 0) + l], []);
+  const totalLen = cum[cum.length - 1] || 1;
+  const selIdx = pts.findIndex((p) => p.t.year === sel.y && p.t.month === sel.m);
+  const dotPct = selIdx >= 0 ? (cum[selIdx] / totalLen) * 100 : 0;
 
   return (
     <>
@@ -55,8 +62,8 @@ export default function CategorySummary() {
           <svg viewBox={`0 0 ${W} ${H + 6}`} className="w-full h-[58px] mt-3">
             <polyline points={pts.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
               pathLength={100} strokeDasharray={100} strokeDashoffset={drawn ? 0 : 100} style={{ transition: "stroke-dashoffset 0.7s ease-out" }} />
-            {selPt && <circle cx={selPt.x} cy={selPt.y} r="4.5" fill="var(--accent)"
-              style={{ transition: "cx 0.35s ease-out, cy 0.35s ease-out, opacity 0.3s ease-out 0.4s", opacity: drawn ? 1 : 0 }} />}
+            <circle r="4.5" fill="var(--accent)"
+              style={{ offsetPath: `path('${pathD}')`, offsetRotate: "0deg", offsetDistance: `${dotPct}%`, transition: "offset-distance 0.4s ease-out, opacity 0.3s ease-out 0.4s", opacity: drawn ? 1 : 0 }} />
           </svg>
           <div className="flex justify-between gap-1">
             {trend.map((t) => {
