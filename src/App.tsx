@@ -6,6 +6,7 @@ import { useApprovedJoinRedirect, useLedgerGate } from "./hooks/useLiveData";
 import Login from "./screens/Login";
 import Onboarding from "./screens/Onboarding";
 import BottomNav from "./components/BottomNav";
+import PullToRefresh from "./components/PullToRefresh";
 import QuickAddSheet from "./components/QuickAddSheet";
 import Home from "./screens/Home";
 import Transactions from "./screens/Transactions";
@@ -31,6 +32,7 @@ export default function App() {
   if (!gate.id) return <Onboarding />;
   return (
     <div className="max-w-md mx-auto min-h-screen pb-20">
+      <PullToRefresh>
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/history" element={<Transactions />} />
@@ -44,6 +46,7 @@ export default function App() {
         <Route path="/subscriptions" element={<Subscriptions />} />
         <Route path="/installments" element={<Installments />} />
       </Routes>
+      </PullToRefresh>
       <BottomNav onAdd={() => setSheetOpen(true)} />
       {sheetOpen && <QuickAddSheet onClose={() => setSheetOpen(false)} />}
     </div>
