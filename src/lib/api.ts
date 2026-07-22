@@ -230,8 +230,8 @@ export async function listSubscriptions(ledgerId: string): Promise<Subscription[
   const { data } = await supabase.from("subscriptions").select("*").eq("ledgerId", ledgerId);
   return data ?? [];
 }
-export async function addSubscription(ledgerId: string, name: string, amount: number, day: number) {
-  await supabase.from("subscriptions").insert({ ledgerId, name, amount, day }); touch();
+export async function addSubscription(ledgerId: string, name: string, amount: number, intervalMonths: number, startDate: string) {
+  await supabase.from("subscriptions").insert({ ledgerId, name, amount, intervalMonths, startDate }); touch();
 }
 export async function updateSubscription(id: string, patch: Partial<Subscription>) {
   await supabase.from("subscriptions").update(patch).eq("id", id); touch();
