@@ -13,7 +13,7 @@ export default function Header({
   onBack?: () => void;
 }) {
   return (
-    <header className="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-neutral-200">
+    <header className="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-neutral-200 pt-[env(safe-area-inset-top)]">
       <div className="max-w-md mx-auto h-12 px-3 flex items-center gap-2">
         {onBack && (
           <button aria-label="뒤로" onClick={onBack} className="-ml-1 p-1">

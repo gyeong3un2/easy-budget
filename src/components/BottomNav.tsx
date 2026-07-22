@@ -7,7 +7,7 @@ export default function BottomNav({ onAdd }: { onAdd: () => void }) {
     `flex-1 flex flex-col items-center gap-0.5 ${pathname === p ? "text-[color:var(--accent)]" : "text-neutral-400"}`;
 
   return (
-    <nav className="fixed bottom-0 inset-x-0 max-w-md mx-auto flex items-center border-t border-neutral-200 bg-white py-2">
+    <nav className="fixed bottom-0 inset-x-0 max-w-md mx-auto flex items-center border-t border-neutral-200 bg-white pt-2 pb-[calc(0.5rem_+_env(safe-area-inset-bottom))]">
       <button className={cls("/")} onClick={() => nav("/")}>
         <i className="ti ti-home text-xl" aria-hidden="true" />
         <span className="text-[11px]">홈</span>

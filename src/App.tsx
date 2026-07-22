@@ -34,7 +34,7 @@ export default function App() {
   if (!gate.ready) return <div className="min-h-screen" />;
   if (!gate.id) return <Onboarding />;
   return (
-    <div className="max-w-md mx-auto min-h-screen pb-20">
+    <div className="max-w-md mx-auto min-h-screen pb-[calc(5rem_+_env(safe-area-inset-bottom))]">
       <PullToRefresh>
       <Routes>
         <Route path="/" element={<Home />} />
