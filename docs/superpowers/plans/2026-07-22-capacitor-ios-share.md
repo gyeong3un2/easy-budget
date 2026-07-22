@@ -530,3 +530,11 @@ git commit -m "feat(share): 공유 텍스트 수신 훅 + QuickAddSheet 연결"
 
 - `paymentParser` 자동채움(금액/상점/카드/카테고리), 안드로이드 Share Extension, 위젯, Siri, OCR.
 - `shareIntake.ts`가 향후 파서를 끼울 지점이다.
+
+## 구현 후 변경 (실제와 계획의 차이)
+
+- **Capacitor 8은 CocoaPods가 아니라 SPM**을 쓴다. `.xcworkspace` 없이 `App.xcodeproj`이며 `npx cap open ios`로 연다.
+- **`send-intent` 플러그인을 제거하고 `@capacitor/app`의 `appUrlOpen`로 전환했다.** 이유: 앱 타깃에서 플러그인 네이티브 모듈(`import SendIntent`)이 SPM 구조상 직접 import되지 않아 `No such module 'SendIntent'` 발생. Share Extension이 여는 딥링크(`simplebudget://?title=...`)를 JS(`useShareIntake`)에서 직접 파싱하는 방식이 더 단순하고 의존성도 줄어 채택. AppDelegate 수정도 불필요(Capacitor 기본 openURL 처리로 충분).
+- **App Group 불필요**: 텍스트 공유는 URL 쿼리로 전달되므로 앱 그룹/파일 컨테이너가 필요 없다.
+- **iOS safe-area 대응 추가**: 네이티브 셸은 edge-to-edge라 상태바/홈 인디케이터에 콘텐츠가 가려져, 공통 `Header`/`BottomNav`/앱 루트에 `env(safe-area-inset-*)`를 적용했다.
+- **검증**: `xcrun simctl openurl`로 콜드/웜 양쪽 딥링크 → 입력시트 자동채움 확인, Safari 공유 시트 → 익스텐션 → 앱 오픈 실기기(시뮬레이터) 확인.
