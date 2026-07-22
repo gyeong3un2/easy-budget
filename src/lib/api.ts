@@ -1,8 +1,16 @@
 import { supabase } from "./supabase";
 import { Transaction, CategoryRule, Ledger, Card, LedgerMember, JoinRequest, Category, IncomeSource, Subscription } from "../types";
 import { DEFAULT_RULES, DEFAULT_CATEGORIES } from "./defaults";
+import { pickLedgerId } from "./ledgerPrefs";
 
 const CUR_KEY = "sb.currentLedgerId";
+const DEF_KEY = "sb.defaultLedgerId";
+const ORDER_KEY = "sb.ledgerOrder";
+export function getDefaultLedgerId(): string | null { return localStorage.getItem(DEF_KEY); }
+export function setDefaultLedgerId(id: string) { localStorage.setItem(DEF_KEY, id); }
+export function clearDefaultLedgerId() { localStorage.removeItem(DEF_KEY); }
+export function getLedgerOrder(): string[] { try { return JSON.parse(localStorage.getItem(ORDER_KEY) ?? "[]"); } catch { return []; } }
+export function setLedgerOrder(ids: string[]) { localStorage.setItem(ORDER_KEY, JSON.stringify(ids)); }
 
 // 데이터 변경 후 훅들이 즉시 리페치하도록 알림 (Realtime 미설정 시에도 동작)
 const touch = () => window.dispatchEvent(new Event("datachange"));
@@ -75,14 +83,10 @@ export async function updateMyName(name: string) {
 export async function ensureLedger(): Promise<string | null> {
   await ensureProfile();
   const ledgers = await listLedgers();
-  const id = getCurrentLedgerId();
-  if (ledgers.length === 0) { localStorage.removeItem(CUR_KEY); return null; }
-  if (!id || !ledgers.some((l) => l.id === id)) {
-    const first = ledgers[0].id!;
-    setCurrentLedger(first);
-    return first;
-  }
-  return id;
+  const chosen = pickLedgerId(ledgers, getCurrentLedgerId(), getDefaultLedgerId());
+  if (!chosen) { localStorage.removeItem(CUR_KEY); return null; }
+  setCurrentLedger(chosen);
+  return chosen;
 }
 // 로그아웃 시 현재 가계부 초기화 (다른 계정으로 로그인 대비)
 export function resetLedgerCache() {
