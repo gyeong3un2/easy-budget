@@ -3,7 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { useTransactions, useMembers, useMyMembership, useCategories, useCards } from "../hooks/useLiveData";
 import { deleteTransaction } from "../lib/api";
 import { Transaction } from "../types";
-import QuickAddSheet from "../components/QuickAddSheet";
+import TxEditSheet from "../components/TxEditSheet";
+import TxDetailSheet from "../components/TxDetailSheet";
 import Header from "../components/Header";
 
 export default function Transactions() {
@@ -16,6 +17,7 @@ export default function Transactions() {
   const cardName = (id?: string) => cards.find((c) => c.id === id)?.name;
   const [q, setQ] = useState("");
   const [editTx, setEditTx] = useState<Transaction | null>(null);
+  const [detailTx, setDetailTx] = useState<Transaction | null>(null);
   const [payerFilter, setPayerFilter] = useState<string>("all");
 
   const filtered = txs.filter((t) => {
@@ -58,7 +60,7 @@ export default function Transactions() {
               <div className="w-8 h-8 rounded-lg bg-neutral-100 flex items-center justify-center">
                 <i className={`ti ti-${t.kind === "income" ? "cash" : iconOf(t.category)} text-lg text-neutral-600`} aria-hidden="true" />
               </div>
-              <button className="flex-1 text-left" onClick={() => setEditTx(t)}>
+              <button className="flex-1 text-left" onClick={() => setDetailTx(t)}>
                 <p className="text-sm">{t.description || "(내용 없음)"} <span className="text-[10px] text-neutral-400">· {participantsLabel(t)}</span></p>
                 <span className="text-[11px] text-neutral-500">{t.category}
                   {cardName(t.cardId) && <span className="text-neutral-400"> · <i className="ti ti-credit-card text-[10px]" aria-hidden="true" /> {cardName(t.cardId)}</span>}
@@ -79,7 +81,8 @@ export default function Transactions() {
       ))}
       {filtered.length === 0 && <p className="text-sm text-neutral-400 mt-6 text-center">내역이 없어요.</p>}
 
-      {editTx && <QuickAddSheet editTx={editTx} onClose={() => setEditTx(null)} />}
+      {editTx && <TxEditSheet tx={editTx} onClose={() => setEditTx(null)} />}
+      {detailTx && <TxDetailSheet tx={detailTx} onClose={() => setDetailTx(null)} />}
       </div>
     </>
   );
