@@ -1,10 +1,53 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useLedgers, useCurrentLedgerId, useMyProfile, useLedgerMeta } from "../hooks/useLiveData";
-import { setCurrentLedger, createLedger } from "../lib/api";
+import { useLedgers, useCurrentLedgerId, useMyProfile, useLedgerMeta, LedgerMeta } from "../hooks/useLiveData";
+import {
+  setCurrentLedger, createLedger,
+  getDefaultLedgerId, setDefaultLedgerId, clearDefaultLedgerId, setLedgerOrder,
+} from "../lib/api";
+import { DndContext, closestCenter, PointerSensor, useSensor, useSensors, DragEndEvent } from "@dnd-kit/core";
+import { SortableContext, verticalListSortingStrategy, useSortable, arrayMove } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { Ledger } from "../types";
 import JoinSheet from "./JoinSheet";
 
 const switchTo = (id: string) => { setCurrentLedger(id); window.dispatchEvent(new Event("ledgerchange")); };
+
+function LedgerRow({ l, info, isCurrent, isDefault, onSwitch, onManage, onToggleDefault }: {
+  l: Ledger; info?: LedgerMeta; isCurrent: boolean; isDefault: boolean;
+  onSwitch: () => void; onManage: () => void; onToggleDefault: () => void;
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: l.id! });
+  const style = { transform: CSS.Transform.toString(transform), transition, zIndex: isDragging ? 20 : undefined, opacity: isDragging ? 0.9 : 1 };
+  const isOwner = info?.myRole === "owner";
+  const count = info?.count ?? 1;
+  return (
+    <div ref={setNodeRef} style={style}
+      className={`flex items-center gap-2 rounded-xl px-2 py-2.5 mb-1.5 border bg-white ${isCurrent ? "border-[color:var(--accent)] bg-[color:var(--bg-accent)]" : "border-neutral-200"}`}>
+      <button aria-label="순서 변경" className="p-1 text-neutral-300 touch-none cursor-grab active:cursor-grabbing" {...attributes} {...listeners}>
+        <i className="ti ti-grip-vertical text-base" aria-hidden="true" />
+      </button>
+      <i className={`ti ti-${l.icon ?? "book"} text-lg ${isCurrent ? "text-[color:var(--accent)]" : "text-neutral-500"}`} aria-hidden="true" />
+      <button className="flex-1 min-w-0 text-left" onClick={onSwitch}>
+        <p className={`text-sm truncate ${isCurrent ? "text-[color:var(--accent)] font-medium" : ""}`}>{l.name}</p>
+        <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-neutral-500 flex-wrap">
+          {isDefault && <span className="text-[10px] text-[color:var(--accent)] bg-[color:var(--bg-accent)] rounded-full px-1.5">기본</span>}
+          <span className={`rounded-full px-1.5 py-0.5 ${isOwner ? "text-[color:var(--accent)] bg-white" : "text-neutral-500 bg-neutral-100"}`}>
+            {isOwner ? "소유자" : "공유됨"}
+          </span>
+          <span className="flex items-center gap-0.5"><i className="ti ti-users text-xs" aria-hidden="true" />{count > 1 ? `멤버 ${count}` : "나만"}</span>
+          {info && info.pending > 0 && <span className="text-[10px] text-[color:var(--accent)] bg-white rounded-full px-1.5">요청 {info.pending}</span>}
+        </div>
+      </button>
+      <button aria-label={isDefault ? "기본 해제" : "기본으로 설정"} className="p-1" onClick={onToggleDefault}>
+        <i className={`ti ti-star text-base ${isDefault ? "text-[color:var(--accent)]" : "text-neutral-300"}`} aria-hidden="true" />
+      </button>
+      <button aria-label={isCurrent ? "가계부 관리" : "가계부 수정"} className="p-1" onClick={onManage}>
+        <i className={`ti ${isCurrent ? "ti-settings" : "ti-edit"} text-neutral-400 text-base`} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
 
 export default function LedgerSwitcher({ onClose }: { onClose: () => void }) {
   const nav = useNavigate();
@@ -14,11 +57,24 @@ export default function LedgerSwitcher({ onClose }: { onClose: () => void }) {
   const me = useMyProfile();
   const [newName, setNewName] = useState("");
   const [join, setJoin] = useState(false);
+  const [defaultId, setDefId] = useState<string | null>(getDefaultLedgerId());
 
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
   const totalPending = Object.values(meta).reduce((s, m) => s + m.pending, 0);
 
-  // 행의 관리/수정 버튼 → 그 가계부로 전환 후 관리 화면. 현재 가계부면 전환 없이 이동.
   const manage = (id: string) => { if (id !== currentId) switchTo(id); nav("/ledger"); onClose(); };
+  const toggleDefault = (id: string) => {
+    if (defaultId === id) { clearDefaultLedgerId(); setDefId(null); }
+    else { setDefaultLedgerId(id); setDefId(id); }
+  };
+  const onDragEnd = (e: DragEndEvent) => {
+    const { active, over } = e;
+    if (!over || active.id === over.id) return;
+    const ids = ledgers.map((l) => l.id!);
+    const next = arrayMove(ids, ids.indexOf(active.id as string), ids.indexOf(over.id as string));
+    setLedgerOrder(next);
+    window.dispatchEvent(new Event("ledgerorder"));
+  };
 
   return (
     <div className="fixed inset-0 z-50 bg-black/40 flex items-end" onClick={onClose}>
@@ -34,38 +90,16 @@ export default function LedgerSwitcher({ onClose }: { onClose: () => void }) {
           )}
         </div>
 
-        {ledgers.map((l) => {
-          const info = meta[l.id!];
-          const isCurrent = l.id === currentId;
-          const isOwner = info?.myRole === "owner";
-          const count = info?.count ?? 1;
-          return (
-            <div key={l.id}
-              className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 mb-1.5 border ${isCurrent ? "border-[color:var(--accent)] bg-[color:var(--bg-accent)]" : "border-neutral-200"}`}>
-              {isCurrent && <i className="ti ti-check text-[color:var(--accent)] text-base" aria-hidden="true" />}
-              <i className={`ti ti-${l.icon ?? "book"} text-lg ${isCurrent ? "text-[color:var(--accent)]" : "text-neutral-500"}`} aria-hidden="true" />
-              <button className="flex-1 min-w-0 text-left" onClick={() => { switchTo(l.id!); onClose(); }}>
-                <p className={`text-sm truncate ${isCurrent ? "text-[color:var(--accent)] font-medium" : ""}`}>{l.name}</p>
-                <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-neutral-500">
-                  <span className={`rounded-full px-1.5 py-0.5 ${isOwner ? "text-[color:var(--accent)] bg-white" : "text-neutral-500 bg-neutral-100"}`}>
-                    {isOwner ? "소유자" : "공유됨"}
-                  </span>
-                  <span className="flex items-center gap-0.5">
-                    <i className="ti ti-users text-xs" aria-hidden="true" />
-                    {count > 1 ? `멤버 ${count}` : "나만"}
-                  </span>
-                  {!isOwner && info?.myNickname && <span>· 별명 {info.myNickname}</span>}
-                  {info && info.pending > 0 && (
-                    <span className="text-[10px] text-[color:var(--accent)] bg-white rounded-full px-1.5">요청 {info.pending}</span>
-                  )}
-                </div>
-              </button>
-              <button aria-label={isCurrent ? "가계부 관리" : "가계부 수정"} onClick={() => manage(l.id!)}>
-                <i className={`ti ${isCurrent ? "ti-settings" : "ti-edit"} text-neutral-400 text-base`} aria-hidden="true" />
-              </button>
-            </div>
-          );
-        })}
+        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+          <SortableContext items={ledgers.map((l) => l.id!)} strategy={verticalListSortingStrategy}>
+            {ledgers.map((l) => (
+              <LedgerRow key={l.id} l={l} info={meta[l.id!]} isCurrent={l.id === currentId} isDefault={l.id === defaultId}
+                onSwitch={() => { switchTo(l.id!); onClose(); }}
+                onManage={() => manage(l.id!)}
+                onToggleDefault={() => toggleDefault(l.id!)} />
+            ))}
+          </SortableContext>
+        </DndContext>
 
         <div className="flex items-center gap-2 mt-2 pt-3 border-t border-neutral-100">
           <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="새 가계부 이름"
