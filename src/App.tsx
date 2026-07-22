@@ -53,6 +53,7 @@ export default function App() {
       <BottomNav onAdd={() => setSheetOpen(true)} />
       {sheetOpen && (
         <QuickAddSheet
+          key={share.sharedText ?? "manual"}
           initialText={share.sharedText ?? undefined}
           onClose={() => { setSheetOpen(false); share.clear(); }}
         />
