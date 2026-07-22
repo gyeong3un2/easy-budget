@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { useTransactions } from "../hooks/useLiveData";
 import { monthlyTotal, monthlyTrend, fixedVsVariable, biggestCategoryChange } from "../lib/aggregate";
 import MonthCategoryList from "../components/MonthCategoryList";
@@ -9,7 +8,6 @@ const CHART_H = 96;
 
 // 월별 분석: 추이 + 비교 + 고정/변동 + 인사이트 + 카테고리별. 막대 탭으로 달 전환.
 export default function CategorySummary() {
-  const nav = useNavigate();
   const txs = useTransactions();
   const now = new Date();
   const curY = now.getFullYear();
@@ -32,7 +30,7 @@ export default function CategorySummary() {
 
   return (
     <>
-      <Header title="월별 분석" onBack={() => nav(-1)} />
+      <Header title="월별 분석" />
       <div className="p-4 flex flex-col gap-3">
 
         <div className="bg-white border border-neutral-200 rounded-xl p-4">
