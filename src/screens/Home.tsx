@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useTransactions, useCurrentLedger, useCategories, useIncomeSources, useCards } from "../hooks/useLiveData";
+import { useTransactions, useCurrentLedger, useCategories, useIncomeSources, useCards, useSubscriptions } from "../hooks/useLiveData";
 import { monthlyTotal, topCategories, incomeRatio, monthlyIncomeSum } from "../lib/aggregate";
 import { upcomingCardAlerts } from "../lib/billing";
 import LedgerSwitcher from "../components/LedgerSwitcher";
@@ -23,6 +23,8 @@ export default function Home() {
   const fixedIncome = incomeSources.reduce((s, i) => s + i.amount, 0);
   const income = fixedIncome + monthlyIncomeSum(txs, y, m);
   const spent = monthlyTotal(txs, y, m);
+  const subscriptions = useSubscriptions();
+  const subsTotal = subscriptions.reduce((s, x) => s + x.amount, 0);
   const prev = monthlyTotal(txs, m === 1 ? y - 1 : y, m === 1 ? 12 : m - 1);
   const pct = prev > 0 ? Math.round(((spent - prev) / prev) * 100) : 0;
   const ratio = incomeRatio(spent, income);
@@ -77,13 +79,26 @@ export default function Home() {
           </div>
         ) : (
         <>
-        <div className="bg-white border border-neutral-200 rounded-xl p-5 text-center">
+        <div className="bg-white border border-neutral-200 rounded-xl p-5">
+        <div className="text-center">
         <p className="text-[13px] text-neutral-500">이번 달 쓴 돈</p>
         <p className="text-3xl font-medium tracking-tight">{spent.toLocaleString()}<span className="text-lg text-neutral-500">원</span></p>
         {prev > 0 && (
           <p className={`text-xs mt-1 ${pct >= 0 ? "text-red-500" : "text-green-600"}`}>
             지난달보다 {pct >= 0 ? "+" : ""}{pct}%
           </p>
+        )}
+        </div>
+        {subsTotal > 0 && (
+          <button onClick={() => nav("/subscriptions")} className="w-full mt-3 pt-3 border-t border-neutral-100 flex flex-col gap-1">
+            <span className="flex items-center justify-between text-[13px] text-neutral-500">
+              <span className="flex items-center gap-1"><i className="ti ti-repeat text-sm" aria-hidden="true" /> 고정 지출(구독)</span>
+              <span>+{subsTotal.toLocaleString()}</span>
+            </span>
+            <span className="flex items-center justify-between text-sm font-medium">
+              <span>합계</span><span>{(spent + subsTotal).toLocaleString()}원</span>
+            </span>
+          </button>
         )}
       </div>
 
