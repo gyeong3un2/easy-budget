@@ -14,6 +14,7 @@ import Cards from "./screens/Cards";
 import Calendar from "./screens/Calendar";
 import Categories from "./screens/Categories";
 import CategorySummary from "./screens/CategorySummary";
+import CategoryMonth from "./screens/CategoryMonth";
 import Subscriptions from "./screens/Subscriptions";
 import Installments from "./screens/Installments";
 import LedgerManage from "./screens/LedgerManage";
@@ -39,6 +40,7 @@ export default function App() {
         <Route path="/calendar" element={<Calendar />} />
         <Route path="/categories" element={<Categories />} />
         <Route path="/category-summary" element={<CategorySummary />} />
+        <Route path="/category-month" element={<CategoryMonth />} />
         <Route path="/subscriptions" element={<Subscriptions />} />
         <Route path="/installments" element={<Installments />} />
       </Routes>

@@ -156,7 +156,7 @@ export default function Home() {
       )}
 
       <div className="bg-white border border-neutral-200 rounded-xl p-4 mt-3">
-        <button onClick={() => nav("/category-summary")} className="w-full flex items-center justify-between mb-3">
+        <button onClick={() => nav("/category-month")} className="w-full flex items-center justify-between mb-3">
           <span className="text-[13px] text-neutral-500">어디서 많이 나갔나</span>
           <i className="ti ti-chevron-right text-neutral-300 text-base" aria-hidden="true" />
         </button>
