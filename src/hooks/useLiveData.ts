@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/supabase";
-import { getCurrentLedgerId, setCurrentLedger, getLedger, ensureLedger, getMyProfile } from "../lib/api";
+import { getCurrentLedgerId, setCurrentLedger, getLedger, ensureLedger, getMyProfile, getLedgerOrder } from "../lib/api";
+import { orderLedgers } from "../lib/ledgerPrefs";
 import { Ledger, Transaction, Card, Category, LedgerMember, JoinRequest, IncomeSource, Subscription, LedgerRole } from "../types";
 
 export type LedgerMeta = { count: number; myRole?: LedgerRole; myNickname?: string; pending: number };
@@ -94,7 +95,8 @@ export function useCurrentLedger(): Ledger | undefined {
 
 let ledgersCache: Ledger[] | undefined;
 export function useLedgers(): Ledger[] {
-  const [rows, setRows] = useState<Ledger[]>(() => ledgersCache ?? []);
+  const [raw, setRaw] = useState<Ledger[]>(() => ledgersCache ?? []);
+  const [order, setOrder] = useState<string[]>(() => getLedgerOrder());
   useEffect(() => {
     let alive = true;
     const fetchRows = async () => {
@@ -102,15 +104,21 @@ export function useLedgers(): Ledger[] {
       if (!alive) return;
       const arr = (data as Ledger[]) ?? [];
       ledgersCache = arr;
-      setRows(arr);
+      setRaw(arr);
     };
-    if (ledgersCache) setRows(ledgersCache);
+    if (ledgersCache) setRaw(ledgersCache);
     else fetchRows();
-    // 캐시 유지. 내 작업(datachange)·새로고침 버튼 시에만 refetch. (화면 복귀 자동 refetch 제거)
+    // 캐시 유지. datachange·새로고침 시 refetch, ledgerorder 시 순서만 갱신(네트워크 없음).
+    const onOrder = () => setOrder(getLedgerOrder());
     window.addEventListener("datachange", fetchRows);
-    return () => { alive = false; window.removeEventListener("datachange", fetchRows); };
+    window.addEventListener("ledgerorder", onOrder);
+    return () => {
+      alive = false;
+      window.removeEventListener("datachange", fetchRows);
+      window.removeEventListener("ledgerorder", onOrder);
+    };
   }, []);
-  return rows;
+  return useMemo(() => orderLedgers(raw, order), [raw, order]);
 }
 
 // 전환 시트용: 가계부별 멤버 수 / 내 역할·별명 / 대기중 참여요청 수.
