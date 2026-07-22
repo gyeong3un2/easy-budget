@@ -5,12 +5,14 @@ import { monthlyTotal, topCategories, incomeRatio, monthlyIncomeSum } from "../l
 import { upcomingCardAlerts } from "../lib/billing";
 import LedgerSwitcher from "../components/LedgerSwitcher";
 import QuickAddSheet from "../components/QuickAddSheet";
+import TxDetailSheet from "../components/TxDetailSheet";
 import Header from "../components/Header";
 
 export default function Home() {
   const nav = useNavigate();
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const [detailTx, setDetailTx] = useState<(typeof txs)[number] | null>(null);
   const txs = useTransactions();
   const ledger = useCurrentLedger();
   const incomeSources = useIncomeSources();
@@ -97,7 +99,10 @@ export default function Home() {
       )}
 
       <div className="bg-white border border-neutral-200 rounded-xl p-4 mt-3">
-        <p className="text-[13px] text-neutral-500 mb-3">어디서 많이 나갔나</p>
+        <button onClick={() => nav("/category-summary")} className="w-full flex items-center justify-between mb-3">
+          <span className="text-[13px] text-neutral-500">어디서 많이 나갔나</span>
+          <i className="ti ti-chevron-right text-neutral-300 text-base" aria-hidden="true" />
+        </button>
         {top.length === 0 && <p className="text-sm text-neutral-400">아직 기록이 없어요. ＋로 입력해보세요.</p>}
         {top.map((t) => (
           <div key={t.category} className="flex items-center gap-3 mb-3 last:mb-0">
@@ -114,8 +119,8 @@ export default function Home() {
           <p className="text-[13px] text-neutral-500 mb-3">최근 내역</p>
           {recent.length === 0 && <p className="text-sm text-neutral-400">아직 기록이 없어요.</p>}
           {recent.map((t) => (
-            <div key={t.id} className="flex items-center gap-3 mb-3 last:mb-0">
-              <div className="w-8 h-8 rounded-lg bg-neutral-100 flex items-center justify-center">
+            <button key={t.id} className="w-full flex items-center gap-3 mb-3 last:mb-0 text-left" onClick={() => setDetailTx(t)}>
+              <div className="w-8 h-8 rounded-lg bg-neutral-100 flex items-center justify-center shrink-0">
                 <i className={`ti ti-${t.kind === "income" ? "cash" : iconOf(t.category)} text-lg text-neutral-600`} aria-hidden="true" />
               </div>
               <div className="flex-1 min-w-0">
@@ -126,7 +131,7 @@ export default function Home() {
               <span className={`text-sm font-medium ${t.kind === "income" ? "text-[color:var(--accent)]" : ""}`}>
                 {t.kind === "income" ? "+" : "-"}{t.amount.toLocaleString()}
               </span>
-            </div>
+            </button>
           ))}
           {txs.length > recent.length && (
             <button onClick={() => nav("/history")}
@@ -139,6 +144,7 @@ export default function Home() {
         )}
       </div>
       {addOpen && <QuickAddSheet onClose={() => setAddOpen(false)} />}
+      {detailTx && <TxDetailSheet tx={detailTx} onClose={() => setDetailTx(null)} />}
     </>
   );
 }

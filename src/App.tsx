@@ -12,6 +12,7 @@ import Settings from "./screens/Settings";
 import Cards from "./screens/Cards";
 import Calendar from "./screens/Calendar";
 import Categories from "./screens/Categories";
+import CategorySummary from "./screens/CategorySummary";
 import LedgerManage from "./screens/LedgerManage";
 
 export default function App() {
@@ -33,6 +34,7 @@ export default function App() {
         <Route path="/cards" element={<Cards />} />
         <Route path="/calendar" element={<Calendar />} />
         <Route path="/categories" element={<Categories />} />
+        <Route path="/category-summary" element={<CategorySummary />} />
       </Routes>
       <BottomNav onAdd={() => setSheetOpen(true)} />
       {sheetOpen && <QuickAddSheet onClose={() => setSheetOpen(false)} />}
