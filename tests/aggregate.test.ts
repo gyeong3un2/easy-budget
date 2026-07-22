@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { monthlyTotal, topCategories, categoryBreakdown, incomeRatio, monthlyIncomeSum, dayTotals } from "../src/lib/aggregate";
+import { monthlyTotal, topCategories, categoryBreakdown, monthlyTrend, fixedVsVariable, biggestCategoryChange, incomeRatio, monthlyIncomeSum, dayTotals } from "../src/lib/aggregate";
 import { Transaction } from "../src/types";
 
 const tx = (date: string, amount: number, category: string): Transaction => ({
@@ -86,5 +86,36 @@ describe("aggregate", () => {
 
   it("categoryBreakdown: 기록 없으면 빈 배열", () => {
     expect(categoryBreakdown([], 2026, 7)).toEqual([]);
+  });
+
+  it("monthlyTrend: 최근 n개월 시계열(연 경계 포함)", () => {
+    const t = monthlyTrend(data, 2026, 7, 3);
+    expect(t.map((x) => [x.year, x.month, x.total])).toEqual([
+      [2026, 5, 0], [2026, 6, 100000], [2026, 7, 383000],
+    ]);
+  });
+
+  it("fixedVsVariable: 구독·할부 태그는 고정, 나머지는 변동, 수입 제외", () => {
+    const mixed: Transaction[] = [
+      tx("2026-07-01", 10000, "식비"),
+      { ...tx("2026-07-02", 20000, "구독"), subscriptionId: "s1" },
+      { ...tx("2026-07-03", 30000, "할부"), installmentId: "i1" },
+      { ...tx("2026-07-25", 999, "수입"), kind: "income" },
+    ];
+    expect(fixedVsVariable(mixed, 2026, 7)).toEqual({ fixed: 50000, variable: 10000 });
+  });
+
+  it("biggestCategoryChange: 전월 대비 최대 증가", () => {
+    const d: Transaction[] = [
+      tx("2026-06-05", 100000, "식비"),
+      tx("2026-07-05", 150000, "식비"),
+      tx("2026-07-06", 20000, "교통"),
+    ];
+    expect(biggestCategoryChange(d, 2026, 7)).toEqual({ category: "식비", delta: 50000 });
+  });
+
+  it("biggestCategoryChange: 증가 없으면 null", () => {
+    const d: Transaction[] = [tx("2026-06-05", 100000, "식비"), tx("2026-07-05", 50000, "식비")];
+    expect(biggestCategoryChange(d, 2026, 7)).toBeNull();
   });
 });

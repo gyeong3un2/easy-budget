@@ -50,3 +50,36 @@ export function incomeRatio(spent: number, income: number): number {
   if (income <= 0) return 0;
   return Math.round((spent / income) * 100);
 }
+
+// 최근 n개월 지출 시계열 (endYear,endMonth 포함, 오래된→최신 순).
+export function monthlyTrend(txs: Transaction[], endYear: number, endMonth: number, n: number): { year: number; month: number; total: number }[] {
+  const out: { year: number; month: number; total: number }[] = [];
+  for (let i = n - 1; i >= 0; i--) {
+    const d = new Date(endYear, (endMonth - 1) - i, 1);
+    const y = d.getFullYear(), m = d.getMonth() + 1;
+    out.push({ year: y, month: m, total: monthlyTotal(txs, y, m) });
+  }
+  return out;
+}
+
+// 고정(구독·할부에서 생성된 거래) vs 변동(그 외 지출) — 태그로 분리.
+export function fixedVsVariable(txs: Transaction[], year: number, month: number): { fixed: number; variable: number } {
+  let fixed = 0, variable = 0;
+  for (const t of txs.filter((t) => isExpense(t) && inMonth(t, year, month))) {
+    if (t.installmentId || t.subscriptionId) fixed += t.amount;
+    else variable += t.amount;
+  }
+  return { fixed, variable };
+}
+
+// 전월 대비 가장 많이 '증가'한 카테고리. 증가한 게 없으면 null.
+export function biggestCategoryChange(txs: Transaction[], year: number, month: number): { category: string; delta: number } | null {
+  const [py, pm] = month === 1 ? [year - 1, 12] : [year, month - 1];
+  const prev = new Map(categoryBreakdown(txs, py, pm).map((c) => [c.category, c.amount]));
+  let best: { category: string; delta: number } | null = null;
+  for (const { category, amount } of categoryBreakdown(txs, year, month)) {
+    const delta = amount - (prev.get(category) ?? 0);
+    if (delta > 0 && (!best || delta > best.delta)) best = { category, delta };
+  }
+  return best;
+}
