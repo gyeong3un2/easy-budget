@@ -6,6 +6,7 @@ import { Transaction } from "../types";
 import TxEditSheet from "../components/TxEditSheet";
 import TxDetailSheet from "../components/TxDetailSheet";
 import Header from "../components/Header";
+import RefreshButton from "../components/RefreshButton";
 
 export default function Transactions() {
   const nav = useNavigate();
@@ -37,7 +38,7 @@ export default function Transactions() {
 
   return (
     <>
-      <Header title="전체 내역" onBack={() => nav("/")} />
+      <Header title="전체 내역" onBack={() => nav("/")} right={<RefreshButton />} />
       <div className="p-4">
       <div className="flex items-center gap-1.5 px-3 py-2 bg-white border border-neutral-200 rounded-full mb-3">
         <i className="ti ti-search text-neutral-400" aria-hidden="true" />

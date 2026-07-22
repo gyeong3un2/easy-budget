@@ -8,6 +8,7 @@ import LedgerSwitcher from "../components/LedgerSwitcher";
 import QuickAddSheet from "../components/QuickAddSheet";
 import TxDetailSheet from "../components/TxDetailSheet";
 import Header from "../components/Header";
+import RefreshButton from "../components/RefreshButton";
 
 export default function Home() {
   const nav = useNavigate();
@@ -47,6 +48,7 @@ export default function Home() {
             {ledger?.name ?? "가계부"} · {m}월 <i className="ti ti-chevron-down text-base text-neutral-400" aria-hidden="true" />
           </button>
         }
+        right={<RefreshButton />}
       />
       <div className="p-4">
         {switcherOpen && <LedgerSwitcher onClose={() => setSwitcherOpen(false)} />}

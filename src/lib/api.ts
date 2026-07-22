@@ -7,6 +7,9 @@ const CUR_KEY = "sb.currentLedgerId";
 // 데이터 변경 후 훅들이 즉시 리페치하도록 알림 (Realtime 미설정 시에도 동작)
 const touch = () => window.dispatchEvent(new Event("datachange"));
 
+// 수동 새로고침: 마운트된 훅들을 강제로 리페치(캐시 갱신). 새로고침 버튼에서 호출.
+export function refreshData() { touch(); }
+
 // --- current ledger (device-local) ---
 export function getCurrentLedgerId(): string | null {
   return localStorage.getItem(CUR_KEY);

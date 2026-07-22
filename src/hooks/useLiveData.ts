@@ -34,11 +34,16 @@ export function useCurrentLedgerId(): string | null {
   return id;
 }
 
+// 마운트마다 재요청하지 않도록 테이블 결과를 모듈 레벨에서 캐시(세션 유지).
+// 키: 테이블·가계부·정렬 조합. 무효화는 변경(datachange, touch/새로고침 버튼)에서만.
+const tableCache = new Map<string, unknown[]>();
+
 // 특정 테이블을 현재 가계부로 필터링해 읽는 범용 훅.
-// realtime=true 일 때만 websocket 채널을 연다. 나머지는 로컬 저장(datachange) +
-// 화면 복귀(visibilitychange) 시 refetch 로 충분해 채널을 열지 않는다.
+// 첫 진입만 fetch하고 이후 재마운트는 캐시에서 즉시 반환. 내 변경(datachange) 시 refetch.
+// realtime=true 이면 websocket으로 상대 변경도 즉시 반영. (화면 복귀 자동 refetch는 제거)
 function useTable<T>(table: string, ledgerId: string | null, orderCol?: string, orderAsc = true, realtime = false): T[] {
-  const [rows, setRows] = useState<T[]>([]);
+  const key = `${table}:${ledgerId ?? ""}:${orderCol ?? ""}:${orderAsc}`;
+  const [rows, setRows] = useState<T[]>(() => (tableCache.get(key) as T[]) ?? []);
   useEffect(() => {
     if (!ledgerId) { setRows([]); return; }
     let alive = true;
@@ -46,25 +51,28 @@ function useTable<T>(table: string, ledgerId: string | null, orderCol?: string, 
       let q = supabase.from(table).select("*").eq("ledgerId", ledgerId);
       if (orderCol) q = q.order(orderCol, { ascending: orderAsc });
       const { data } = await q;
-      if (alive) setRows((data as T[]) ?? []);
+      if (!alive) return;
+      const arr = (data as T[]) ?? [];
+      tableCache.set(key, arr);
+      setRows(arr);
     };
-    fetchRows();
+    // 캐시 히트면 즉시 반영하고 재요청 생략, 미스면 fetch.
+    const cached = tableCache.get(key) as T[] | undefined;
+    if (cached) setRows(cached);
+    else fetchRows();
     // 채널 이름은 구독마다 고유해야 함(같은 테이블을 여러 컴포넌트가 구독하면 이름 충돌로 크래시)
     const ch = realtime
       ? supabase.channel(`${table}:${ledgerId}:${crypto.randomUUID()}`)
           .on("postgres_changes", { event: "*", schema: "public", table, filter: `ledgerId=eq.${ledgerId}` }, fetchRows)
           .subscribe()
       : null;
-    const onFocus = () => { if (document.visibilityState === "visible") fetchRows(); };
     window.addEventListener("datachange", fetchRows);
-    document.addEventListener("visibilitychange", onFocus);
     return () => {
       alive = false;
       if (ch) supabase.removeChannel(ch);
       window.removeEventListener("datachange", fetchRows);
-      document.removeEventListener("visibilitychange", onFocus);
     };
-  }, [table, ledgerId, orderCol, orderAsc, realtime]);
+  }, [table, ledgerId, orderCol, orderAsc, realtime, key]);
   return rows;
 }
 
