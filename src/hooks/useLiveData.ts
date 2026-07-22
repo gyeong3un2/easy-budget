@@ -21,15 +21,15 @@ export function useLedgerGate(userId: string | undefined): { ready: boolean; id:
   return { ready, id };
 }
 
-// 현재 가계부 id (localStorage). 로그인 후 최초 진입 시 ensureLedger로 보장.
+// 현재 가계부 id (localStorage). ensureLedger는 앱 부팅 시 useLedgerGate가 1회만 실행하고,
+// 화면은 그 이후에 뜬다. 그래서 여기선 재보장하지 않고 localStorage 값만 읽어 마운트마다의
+// 중복 ensureLedger(→ ledgers/profiles) 호출을 없앤다. 전환은 ledgerchange 이벤트로 반영.
 export function useCurrentLedgerId(): string | null {
   const [id, setId] = useState<string | null>(getCurrentLedgerId());
   useEffect(() => {
-    let alive = true;
-    ensureLedger().then((lid) => { if (alive) setId(lid); });
     const onChange = () => setId(getCurrentLedgerId());
     window.addEventListener("ledgerchange", onChange);
-    return () => { alive = false; window.removeEventListener("ledgerchange", onChange); };
+    return () => window.removeEventListener("ledgerchange", onChange);
   }, []);
   return id;
 }
@@ -76,14 +76,18 @@ function useTable<T>(table: string, ledgerId: string | null, orderCol?: string, 
   return rows;
 }
 
+const ledgerCache = new Map<string, Ledger | undefined>();
 export function useCurrentLedger(): Ledger | undefined {
   const id = useCurrentLedgerId();
-  const [ledger, setLedger] = useState<Ledger | undefined>();
+  const [ledger, setLedger] = useState<Ledger | undefined>(() => (id ? ledgerCache.get(id) : undefined));
   useEffect(() => {
     if (!id) { setLedger(undefined); return; }
     let alive = true;
-    getLedger(id).then((l) => { if (alive) setLedger(l); });
-    return () => { alive = false; };
+    const fetch = async () => { const l = await getLedger(id); if (!alive) return; ledgerCache.set(id, l); setLedger(l); };
+    if (ledgerCache.has(id)) setLedger(ledgerCache.get(id));
+    else fetch();
+    window.addEventListener("datachange", fetch);
+    return () => { alive = false; window.removeEventListener("datachange", fetch); };
   }, [id]);
   return ledger;
 }
