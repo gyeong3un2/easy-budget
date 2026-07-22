@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { parseExpense } from "../lib/parser";
 import { categorize } from "../lib/categorizer";
-import { addTransaction, getRules, getCurrentLedgerId, getDefaultCard } from "../lib/api";
+import { addTransaction, getRules, getCurrentLedgerId, getDefaultCard, registerInstallment } from "../lib/api";
 import { useCategories } from "../hooks/useLiveData";
 import { useTxFormMeta } from "../hooks/useTxFormMeta";
 import { CategoryRule, TxKind } from "../types";
@@ -20,6 +20,8 @@ export default function QuickAddSheet({ onClose, initialDate }: { onClose: () =>
   const [cardId, setCardId] = useState<string | undefined>();
   const [participantIds, setParticipantIds] = useState<string[]>([]);
   const [showDetail, setShowDetail] = useState(false);
+  const [installmentOn, setInstallmentOn] = useState(false);
+  const [months, setMonths] = useState(3);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -54,6 +56,11 @@ export default function QuickAddSheet({ onClose, initialDate }: { onClose: () =>
     if (parsed.amount == null || parsed.amount <= 0) return;
     const ledgerId = getCurrentLedgerId();
     if (!ledgerId) return;
+    if (!isIncome && installmentOn && months >= 2) {
+      await registerInstallment({ ledgerId, name: parsed.description, total: parsed.amount, months, startDate: date, category });
+      onClose();
+      return;
+    }
     await addTransaction({
       ledgerId,
       kind,
@@ -99,6 +106,25 @@ export default function QuickAddSheet({ onClose, initialDate }: { onClose: () =>
           </div>
         )}
 
+        {!isIncome && (
+          <div className="flex items-center justify-between px-3.5 py-2 border border-neutral-200 rounded-xl mb-2.5">
+            <span className="flex items-center gap-1.5 text-sm text-neutral-600"><i className="ti ti-calendar-repeat text-base" aria-hidden="true" /> 할부</span>
+            <div className="flex items-center gap-2">
+              {installmentOn && (
+                <span className="flex items-center gap-1 text-xs text-neutral-500">
+                  <input type="number" min={2} max={60} value={months} onChange={(e) => setMonths(Number(e.target.value) || 2)}
+                    className="w-12 text-right border border-neutral-200 rounded px-1.5 py-1 outline-none" />개월
+                  <span className="text-[color:var(--accent)] font-medium">· 월 {Math.round((parsed.amount ?? 0) / months).toLocaleString()}</span>
+                </span>
+              )}
+              <button onClick={() => setInstallmentOn((v) => !v)}
+                className={`w-10 h-5 rounded-full relative transition-colors ${installmentOn ? "bg-[color:var(--accent)]" : "bg-neutral-300"}`}>
+                <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all ${installmentOn ? "right-0.5" : "left-0.5"}`} />
+              </button>
+            </div>
+          </div>
+        )}
+
         <button onClick={() => setShowDetail((v) => !v)}
           className="w-full flex items-center justify-center gap-1 text-xs py-1.5 mb-1 min-w-0">
           <span className="text-neutral-400 shrink-0">상세</span>
@@ -128,7 +154,7 @@ export default function QuickAddSheet({ onClose, initialDate }: { onClose: () =>
 
         <button onClick={save} disabled={!parsed.amount}
           className="w-full flex items-center justify-center gap-1.5 bg-[color:var(--accent)] disabled:opacity-40 text-white rounded-xl py-3 text-sm font-medium mt-1">
-          <i className="ti ti-check text-lg" aria-hidden="true" /> 저장
+          <i className="ti ti-check text-lg" aria-hidden="true" /> {!isIncome && installmentOn ? `${months}개월 할부 등록` : "저장"}
         </button>
       </div>
     </div>
