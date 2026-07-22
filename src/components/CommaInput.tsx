@@ -23,6 +23,7 @@ export default function CommaInput({
         const digits = e.target.value.replace(/[^0-9]/g, "");
         const n = digits ? Number(digits) : 0;
         setText(n ? n.toLocaleString() : "");
+        onCommit(n); // 입력 즉시 반영 (blur 기다리지 않아 저장 버튼이 바로 활성화됨)
       }}
       onBlur={() => onCommit(Number(text.replace(/[^0-9]/g, "")) || 0)}
     />

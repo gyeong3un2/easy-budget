@@ -61,7 +61,7 @@ export default function SubscriptionEditSheet({
 
         <label className="block text-[11px] text-neutral-400 mb-1">금액</label>
         <CommaInput value={amount} onCommit={setAmount} placeholder="0"
-          className="w-full px-3.5 py-2.5 border border-neutral-200 rounded-xl text-sm text-right outline-none mb-3" />
+          className="w-full px-3.5 py-2.5 border border-neutral-200 rounded-xl text-sm outline-none mb-3" />
 
         <label className="block text-[11px] text-neutral-400 mb-1">주기</label>
         <div className="relative flex bg-neutral-100 rounded-xl p-1 mb-3">
