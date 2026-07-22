@@ -73,6 +73,14 @@ export function fixedVsVariable(txs: Transaction[], year: number, month: number)
 }
 
 // 전월 대비 가장 많이 '증가'한 카테고리. 증가한 게 없으면 null.
+// 상위 n개 + 나머지를 '기타'로 묶음(나머지 합이 0보다 클 때). 도넛/범례용.
+export function topNWithRest(breakdown: { category: string; amount: number }[], n: number): { category: string; amount: number }[] {
+  if (breakdown.length <= n) return breakdown;
+  const top = breakdown.slice(0, n);
+  const rest = breakdown.slice(n).reduce((s, c) => s + c.amount, 0);
+  return rest > 0 ? [...top, { category: "기타", amount: rest }] : top;
+}
+
 export function biggestCategoryChange(txs: Transaction[], year: number, month: number): { category: string; delta: number } | null {
   const [py, pm] = month === 1 ? [year - 1, 12] : [year, month - 1];
   const prev = new Map(categoryBreakdown(txs, py, pm).map((c) => [c.category, c.amount]));

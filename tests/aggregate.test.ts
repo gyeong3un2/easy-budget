@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { monthlyTotal, topCategories, categoryBreakdown, monthlyTrend, fixedVsVariable, biggestCategoryChange, incomeRatio, monthlyIncomeSum, dayTotals } from "../src/lib/aggregate";
+import { monthlyTotal, topCategories, categoryBreakdown, monthlyTrend, fixedVsVariable, biggestCategoryChange, topNWithRest, incomeRatio, monthlyIncomeSum, dayTotals } from "../src/lib/aggregate";
 import { Transaction } from "../src/types";
 
 const tx = (date: string, amount: number, category: string): Transaction => ({
@@ -117,5 +117,11 @@ describe("aggregate", () => {
   it("biggestCategoryChange: 증가 없으면 null", () => {
     const d: Transaction[] = [tx("2026-06-05", 100000, "식비"), tx("2026-07-05", 50000, "식비")];
     expect(biggestCategoryChange(d, 2026, 7)).toBeNull();
+  });
+
+  it("topNWithRest: 상위 n + 기타", () => {
+    const b = [{ category: "a", amount: 50 }, { category: "b", amount: 30 }, { category: "c", amount: 20 }, { category: "d", amount: 10 }];
+    expect(topNWithRest(b, 2)).toEqual([{ category: "a", amount: 50 }, { category: "b", amount: 30 }, { category: "기타", amount: 30 }]);
+    expect(topNWithRest(b, 10)).toEqual(b);
   });
 });
