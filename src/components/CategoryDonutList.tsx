@@ -43,12 +43,12 @@ export default function CategoryDonutList({ year, month }: { year: number; month
   return (
     <div className="bg-white border border-neutral-200 rounded-xl p-4">
       <div className="flex items-center gap-4 mb-3">
-        <svg viewBox="0 0 42 42" className="w-[78px] h-[78px] shrink-0">
+        <svg viewBox="0 0 42 42" className="w-[78px] h-[78px] shrink-0"
+          style={{ transition: "transform 0.4s ease-out, opacity 0.4s ease-out", transformOrigin: "center", transform: mounted ? "scale(1)" : "scale(0.8)", opacity: mounted ? 1 : 0 }}>
           {arcs.map((a, i) => (
             <circle key={i} cx="21" cy="21" r="15.915" fill="none" stroke={a.color} strokeWidth="7"
-              pathLength={100} strokeDasharray={mounted ? `${a.pct} ${100 - a.pct}` : "0 100"} strokeDashoffset={-a.offset}
-              transform="rotate(-90 21 21)"
-              style={{ transition: "stroke-dasharray 0.6s ease-out", transitionDelay: `${i * 0.08}s` }} />
+              pathLength={100} strokeDasharray={`${a.pct} ${100 - a.pct}`} strokeDashoffset={-a.offset}
+              transform="rotate(-90 21 21)" />
           ))}
         </svg>
         <div className="text-[11px] text-neutral-500">카테고리별<br /><b className="text-base text-neutral-900">{total.toLocaleString()}원</b></div>
