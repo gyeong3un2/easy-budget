@@ -81,7 +81,7 @@ export default function Settings() {
 
         <button onClick={() => nav("/subscriptions")}
           className="w-full flex items-center justify-between bg-white border border-neutral-200 rounded-xl px-4 py-3.5 text-sm mb-3">
-          <span>구독 · 정기결제 관리</span>
+          <span>고정 지출 관리</span>
           <i className="ti ti-chevron-right text-neutral-400" aria-hidden="true" />
         </button>
 
