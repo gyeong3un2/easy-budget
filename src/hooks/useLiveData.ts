@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { getCurrentLedgerId, setCurrentLedger, getLedger, ensureLedger, getMyProfile, getLedgerOrder } from "../lib/api";
 import { orderLedgers } from "../lib/ledgerPrefs";
+import { uid as randomId } from "../lib/uid";
 import { Ledger, Transaction, Card, Category, LedgerMember, JoinRequest, IncomeSource, Subscription, Installment, LedgerRole } from "../types";
 
 export type LedgerMeta = { count: number; myRole?: LedgerRole; myNickname?: string; pending: number };
@@ -63,7 +64,7 @@ function useTable<T>(table: string, ledgerId: string | null, orderCol?: string, 
     else fetchRows();
     // 채널 이름은 구독마다 고유해야 함(같은 테이블을 여러 컴포넌트가 구독하면 이름 충돌로 크래시)
     const ch = realtime
-      ? supabase.channel(`${table}:${ledgerId}:${crypto.randomUUID()}`)
+      ? supabase.channel(`${table}:${ledgerId}:${randomId()}`)
           .on("postgres_changes", { event: "*", schema: "public", table, filter: `ledgerId=eq.${ledgerId}` }, fetchRows)
           .subscribe()
       : null;
@@ -194,7 +195,7 @@ export function usePendingRequests(): JoinRequest[] {
       if (a) setRows((data as JoinRequest[]) ?? []);
     };
     f();
-    const ch = supabase.channel(`jr:${id}:${crypto.randomUUID()}`)
+    const ch = supabase.channel(`jr:${id}:${randomId()}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "join_requests", filter: `ledgerId=eq.${id}` }, f)
       .subscribe();
     window.addEventListener("datachange", f);
@@ -209,7 +210,7 @@ export function useApprovedJoinRedirect() {
     supabase.auth.getUser().then(({ data }) => {
       const uid = data.user?.id;
       if (!uid) return;
-      ch = supabase.channel(`myjr:${crypto.randomUUID()}`)
+      ch = supabase.channel(`myjr:${randomId()}`)
         .on("postgres_changes", { event: "UPDATE", schema: "public", table: "join_requests", filter: `userId=eq.${uid}` },
           (payload) => {
             const n = payload.new as { status?: string; ledgerId?: string };
