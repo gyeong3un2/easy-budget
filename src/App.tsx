@@ -3,6 +3,7 @@ import { Routes, Route } from "react-router-dom";
 import { catchUpInstallments, catchUpSubscriptions } from "./lib/api";
 import { useAuth } from "./lib/auth";
 import { useApprovedJoinRedirect, useLedgerGate } from "./hooks/useLiveData";
+import { useShareIntake } from "./hooks/useShareIntake";
 import Login from "./screens/Login";
 import Onboarding from "./screens/Onboarding";
 import BottomNav from "./components/BottomNav";
@@ -23,6 +24,8 @@ import LedgerManage from "./screens/LedgerManage";
 export default function App() {
   const { session, loading, recovery } = useAuth();
   const [sheetOpen, setSheetOpen] = useState(false);
+  const share = useShareIntake();
+  useEffect(() => { if (share.sharedText) setSheetOpen(true); }, [share.sharedText]);
   useApprovedJoinRedirect();
   const gate = useLedgerGate(session?.user?.id);
   useEffect(() => { if (gate.id) { catchUpInstallments(gate.id); catchUpSubscriptions(gate.id); } }, [gate.id]);
@@ -48,7 +51,12 @@ export default function App() {
       </Routes>
       </PullToRefresh>
       <BottomNav onAdd={() => setSheetOpen(true)} />
-      {sheetOpen && <QuickAddSheet onClose={() => setSheetOpen(false)} />}
+      {sheetOpen && (
+        <QuickAddSheet
+          initialText={share.sharedText ?? undefined}
+          onClose={() => { setSheetOpen(false); share.clear(); }}
+        />
+      )}
     </div>
   );
 }
