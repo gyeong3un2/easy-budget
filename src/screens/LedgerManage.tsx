@@ -24,7 +24,7 @@ export default function LedgerManage() {
 
   return (
     <>
-      <Header title="가계부 관리" onBack={() => nav("/settings")} />
+      <Header title="가계부 관리" onBack={() => nav(-1)} />
       <div className="p-4">
         {/* 섹션 1 — 가계부 정보 */}
         <div className="bg-white border border-neutral-200 rounded-xl p-4 mb-3">
