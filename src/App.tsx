@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Routes, Route } from "react-router-dom";
+import { catchUpInstallments } from "./lib/api";
 import { useAuth } from "./lib/auth";
 import { useApprovedJoinRedirect, useLedgerGate } from "./hooks/useLiveData";
 import Login from "./screens/Login";
@@ -14,6 +15,7 @@ import Calendar from "./screens/Calendar";
 import Categories from "./screens/Categories";
 import CategorySummary from "./screens/CategorySummary";
 import Subscriptions from "./screens/Subscriptions";
+import Installments from "./screens/Installments";
 import LedgerManage from "./screens/LedgerManage";
 
 export default function App() {
@@ -21,6 +23,7 @@ export default function App() {
   const [sheetOpen, setSheetOpen] = useState(false);
   useApprovedJoinRedirect();
   const gate = useLedgerGate(session?.user?.id);
+  useEffect(() => { if (gate.id) catchUpInstallments(gate.id); }, [gate.id]);
   if (loading) return <div className="min-h-screen" />;
   if (!session || recovery) return <Login />;
   if (!gate.ready) return <div className="min-h-screen" />;
@@ -37,6 +40,7 @@ export default function App() {
         <Route path="/categories" element={<Categories />} />
         <Route path="/category-summary" element={<CategorySummary />} />
         <Route path="/subscriptions" element={<Subscriptions />} />
+        <Route path="/installments" element={<Installments />} />
       </Routes>
       <BottomNav onAdd={() => setSheetOpen(true)} />
       {sheetOpen && <QuickAddSheet onClose={() => setSheetOpen(false)} />}

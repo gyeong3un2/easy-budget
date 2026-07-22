@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { getCurrentLedgerId, setCurrentLedger, getLedger, ensureLedger, getMyProfile, getLedgerOrder } from "../lib/api";
 import { orderLedgers } from "../lib/ledgerPrefs";
-import { Ledger, Transaction, Card, Category, LedgerMember, JoinRequest, IncomeSource, Subscription, LedgerRole } from "../types";
+import { Ledger, Transaction, Card, Category, LedgerMember, JoinRequest, IncomeSource, Subscription, Installment, LedgerRole } from "../types";
 
 export type LedgerMeta = { count: number; myRole?: LedgerRole; myNickname?: string; pending: number };
 
@@ -236,4 +236,8 @@ export function useIncomeSources() {
 export function useSubscriptions() {
   const id = useCurrentLedgerId();
   return useTable<Subscription>("subscriptions", id);
+}
+export function useInstallments() {
+  const id = useCurrentLedgerId();
+  return useTable<Installment>("installments", id);
 }
