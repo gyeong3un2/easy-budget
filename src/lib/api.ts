@@ -1,5 +1,5 @@
 import { supabase } from "./supabase";
-import { Transaction, CategoryRule, Ledger, Card, LedgerMember, JoinRequest, Category, IncomeSource } from "../types";
+import { Transaction, CategoryRule, Ledger, Card, LedgerMember, JoinRequest, Category, IncomeSource, Subscription } from "../types";
 import { DEFAULT_RULES, DEFAULT_CATEGORIES } from "./defaults";
 
 const CUR_KEY = "sb.currentLedgerId";
@@ -224,4 +224,18 @@ export async function updateIncomeSource(id: string, patch: Partial<IncomeSource
 }
 export async function deleteIncomeSource(id: string) {
   await supabase.from("incomeSources").delete().eq("id", id); touch();
+}
+
+export async function listSubscriptions(ledgerId: string): Promise<Subscription[]> {
+  const { data } = await supabase.from("subscriptions").select("*").eq("ledgerId", ledgerId);
+  return data ?? [];
+}
+export async function addSubscription(ledgerId: string, name: string, amount: number, day: number) {
+  await supabase.from("subscriptions").insert({ ledgerId, name, amount, day }); touch();
+}
+export async function updateSubscription(id: string, patch: Partial<Subscription>) {
+  await supabase.from("subscriptions").update(patch).eq("id", id); touch();
+}
+export async function deleteSubscription(id: string) {
+  await supabase.from("subscriptions").delete().eq("id", id); touch();
 }

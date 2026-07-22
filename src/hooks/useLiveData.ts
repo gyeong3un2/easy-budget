@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { getCurrentLedgerId, setCurrentLedger, getLedger, ensureLedger, getMyProfile } from "../lib/api";
-import { Ledger, Transaction, Card, Category, LedgerMember, JoinRequest, IncomeSource, LedgerRole } from "../types";
+import { Ledger, Transaction, Card, Category, LedgerMember, JoinRequest, IncomeSource, Subscription, LedgerRole } from "../types";
 
 export type LedgerMeta = { count: number; myRole?: LedgerRole; myNickname?: string; pending: number };
 
@@ -205,4 +205,8 @@ export function useMyProfile() {
 export function useIncomeSources() {
   const id = useCurrentLedgerId();
   return useTable<IncomeSource>("incomeSources", id);
+}
+export function useSubscriptions() {
+  const id = useCurrentLedgerId();
+  return useTable<Subscription>("subscriptions", id);
 }
