@@ -14,10 +14,10 @@ const today = () => new Date().toISOString().slice(0, 10);
 export default function QuickAddSheet({ onClose, initialDate, initialText, initialLedgerId }: { onClose: () => void; initialDate?: string; initialText?: string; initialLedgerId?: string }) {
   const categories = useCategories();
   const ledgers = useLedgers();
-  const { cards, members, myMemberId } = useTxFormMeta();
   const [kind, setKind] = useState<TxKind>("expense");
   const [text, setText] = useState(initialText ?? "");
   const [ledgerId, setLedgerId] = useState<string | undefined>(initialLedgerId ?? getCurrentLedgerId() ?? undefined);
+  const { cards, members, myMemberId } = useTxFormMeta(ledgerId);
   const [date, setDate] = useState(initialDate ?? today());
   const [rules, setRules] = useState<CategoryRule[]>([]);
   const [override, setOverride] = useState<string | null>(null);
