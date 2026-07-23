@@ -145,6 +145,7 @@ export default function Home() {
           {recent.map((t) => {
             const c = catOf(t.category);
             const hex = t.kind === "income" ? "#0ea5e9" : catHex(c?.color);
+            const [, mm, dd] = t.date.split("-");
             const parts: string[] = [t.category];
             const cn = cardName(t.cardId); if (cn) parts.push(cn);
             const who = (t.participantMemberIds ?? []).map((id) => members.find((mm) => mm.id === id)?.nickname).filter(Boolean) as string[];
@@ -159,9 +160,12 @@ export default function Home() {
                   <p className="text-sm font-medium truncate">{t.description || t.category}</p>
                   <p className="text-[11.5px] text-[color:var(--faint)] truncate">{parts.join(" · ")}</p>
                 </div>
-                <span className={`text-sm font-bold tabular-nums ${t.kind === "income" ? "text-[color:var(--good)]" : ""}`}>
-                  {t.kind === "income" ? "+" : "-"}{t.amount.toLocaleString()}
-                </span>
+                <div className="flex flex-col items-end shrink-0">
+                  <span className={`text-sm font-bold tabular-nums ${t.kind === "income" ? "text-[color:var(--good)]" : ""}`}>
+                    {t.kind === "income" ? "+" : "-"}{t.amount.toLocaleString()}
+                  </span>
+                  <span className="text-[11.5px] text-[color:var(--faint)] tabular-nums mt-0.5">{Number(mm)}월 {Number(dd)}일</span>
+                </div>
               </button>
             );
           })}

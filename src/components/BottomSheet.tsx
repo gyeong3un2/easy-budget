@@ -17,15 +17,17 @@ export default function BottomSheet({ onClose, children }: { onClose: () => void
   return (
     <div className="fixed inset-0 z-50 flex items-end" onClick={close}>
       <div className="absolute inset-0 bg-black/40" style={{ opacity: closing || !shown ? 0 : 1, transition: "opacity 0.28s ease" }} aria-hidden="true" />
-      <div className="relative w-full max-w-md mx-auto bg-[color:var(--card)] rounded-t-2xl p-4 pb-6" onClick={(e) => e.stopPropagation()}
+      <div className="relative w-full max-w-md mx-auto bg-[color:var(--card)] rounded-t-2xl flex flex-col max-h-[90dvh]" onClick={(e) => e.stopPropagation()}
         style={{ transform, transition: dragging.current ? "none" : "transform 0.28s cubic-bezier(.32,.72,0,1)" }}>
-        <div className="-mt-2 pt-2 pb-3 flex justify-center touch-none cursor-grab active:cursor-grabbing"
+        <div className="shrink-0 pt-3 pb-3 flex justify-center touch-none cursor-grab active:cursor-grabbing"
           onTouchStart={(e) => { startY.current = e.touches[0].clientY; dragging.current = true; }}
           onTouchMove={(e) => { if (startY.current == null) return; setDrag(Math.max(0, e.touches[0].clientY - startY.current)); }}
           onTouchEnd={() => { dragging.current = false; if (drag > 80) close(); else setDrag(0); startY.current = null; }}>
           <div className="w-9 h-1 bg-neutral-300 rounded-full" />
         </div>
-        {children}
+        <div className="overflow-y-auto overscroll-contain px-4 pb-6">
+          {children}
+        </div>
       </div>
     </div>
   );
