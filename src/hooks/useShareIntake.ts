@@ -1,20 +1,20 @@
 import { useEffect, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import { App } from "@capacitor/app";
-import { parseIntent } from "../lib/shareIntake";
+import { parseIntent, type AddIntent } from "../lib/shareIntake";
 
-// 네이티브(iOS)에서만 동작. 딥링크(위젯 add / 공유)로 앱이 열리면 시트 오픈 값을 반환한다.
-// 반환: null=무동작, ""=빈 지출 시트, "텍스트"=프리필. 웹에서는 항상 null (no-op).
+// 네이티브(iOS)에서만 동작. 딥링크(위젯/공유)로 앱이 열리면 열기 의도를 반환한다.
+// intent=null → 무동작. 웹에서는 항상 null (no-op).
 export function useShareIntake() {
-  const [sharedText, setSharedText] = useState<string | null>(null);
+  const [intent, setIntent] = useState<AddIntent | null>(null);
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
     let cancelled = false;
 
     function apply(url: string | undefined) {
-      const intent = parseIntent(url);
-      if (!cancelled && intent !== null) setSharedText(intent);
+      const next = parseIntent(url);
+      if (!cancelled && next !== null) setIntent(next);
     }
 
     App.getLaunchUrl().then((res) => apply(res?.url)).catch(() => {}); // 콜드 스타트
@@ -23,5 +23,5 @@ export function useShareIntake() {
     return () => { cancelled = true; handlePromise.then((h) => h.remove()); };
   }, []);
 
-  return { sharedText, clear: () => setSharedText(null) };
+  return { intent, clear: () => setIntent(null) };
 }

@@ -25,7 +25,7 @@ export default function App() {
   const { session, loading, recovery } = useAuth();
   const [sheetOpen, setSheetOpen] = useState(false);
   const share = useShareIntake();
-  useEffect(() => { if (share.sharedText !== null) setSheetOpen(true); }, [share.sharedText]);
+  useEffect(() => { if (share.intent) setSheetOpen(true); }, [share.intent]);
   useApprovedJoinRedirect();
   const gate = useLedgerGate(session?.user?.id);
   useEffect(() => { if (gate.id) { catchUpInstallments(gate.id); catchUpSubscriptions(gate.id); } }, [gate.id]);
@@ -53,8 +53,9 @@ export default function App() {
       <BottomNav onAdd={() => setSheetOpen(true)} />
       {sheetOpen && (
         <QuickAddSheet
-          key={share.sharedText ?? "manual"}
-          initialText={share.sharedText ?? undefined}
+          key={share.intent ? `${share.intent.ledgerId ?? ""}:${share.intent.text}` : "manual"}
+          initialText={share.intent?.text}
+          initialLedgerId={share.intent?.ledgerId ?? undefined}
           onClose={() => { setSheetOpen(false); share.clear(); }}
         />
       )}
