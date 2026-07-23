@@ -44,3 +44,42 @@ describe("parseExpense - 마지막 숫자를 금액으로", () => {
     expect(parseExpense("커피 5000원")).toEqual({ amount: 5_000, description: "커피" });
   });
 });
+
+describe("parseExpense - 한글 숫자 단위", () => {
+  test("백만 → 1,000,000", () => {
+    expect(parseExpense("월급 백만")).toEqual({ amount: 1_000_000, description: "월급" });
+  });
+
+  test("천만 → 10,000,000", () => {
+    expect(parseExpense("보너스 천만")).toEqual({ amount: 10_000_000, description: "보너스" });
+  });
+
+  test("오백만 → 5,000,000", () => {
+    expect(parseExpense("전세 오백만")).toEqual({ amount: 5_000_000, description: "전세" });
+  });
+
+  test("삼천만 → 30,000,000", () => {
+    expect(parseExpense("차 삼천만")).toEqual({ amount: 30_000_000, description: "차" });
+  });
+
+  test("억 → 100,000,000", () => {
+    expect(parseExpense("집 일억")).toEqual({ amount: 100_000_000, description: "집" });
+  });
+
+  test("만원 → 10,000", () => {
+    expect(parseExpense("점심 만원")).toEqual({ amount: 10_000, description: "점심" });
+  });
+
+  test("한글 자릿수 조합(삼천) → 3,000", () => {
+    expect(parseExpense("택시 삼천")).toEqual({ amount: 3_000, description: "택시" });
+  });
+
+  test("숫자+한글 혼합(3백만) → 3,000,000", () => {
+    expect(parseExpense("노트북 3백만")).toEqual({ amount: 3_000_000, description: "노트북" });
+  });
+
+  test("단위가 든 단어(천천히·백화점)는 금액으로 오인하지 않음", () => {
+    expect(parseExpense("천천히")).toEqual({ amount: null, description: "천천히" });
+    expect(parseExpense("백화점")).toEqual({ amount: null, description: "백화점" });
+  });
+});

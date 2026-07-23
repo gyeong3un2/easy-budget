@@ -19,10 +19,10 @@ export default function InlineEdit({
     return (
       <span className={`flex items-center gap-1.5 ${className ?? ""}`}>
         <span className="flex-1 truncate">
-          {value || <span className="text-neutral-400">{placeholder}</span>}
+          {value || <span className="text-[color:var(--faint)]">{placeholder}</span>}
         </span>
         <button aria-label="수정" onClick={() => { setDraft(value); setEditing(true); }}>
-          <i className="ti ti-edit text-neutral-300 text-base" aria-hidden="true" />
+          <i className="ti ti-edit text-[color:var(--faint)] text-base" aria-hidden="true" />
         </button>
       </span>
     );
@@ -31,14 +31,14 @@ export default function InlineEdit({
   const commit = () => { const v = draft.trim(); if (v) onSave(v); setEditing(false); };
   return (
     <span className={`flex items-center gap-1.5 ${className ?? ""}`}>
-      <input autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={placeholder}
+      <input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={placeholder}
         onKeyDown={(e) => { if (e.key === "Enter") commit(); if (e.key === "Escape") setEditing(false); }}
-        className="flex-1 min-w-0 outline-none border-b border-neutral-300" />
+        className="flex-1 min-w-0 outline-none border-b border-[color:var(--line)] bg-transparent" />
       <button aria-label="저장" onClick={commit}>
         <i className="ti ti-check text-[color:var(--accent)] text-base" aria-hidden="true" />
       </button>
       <button aria-label="취소" onClick={() => setEditing(false)}>
-        <i className="ti ti-x text-neutral-300 text-base" aria-hidden="true" />
+        <i className="ti ti-x text-[color:var(--faint)] text-base" aria-hidden="true" />
       </button>
     </span>
   );

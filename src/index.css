@@ -3,8 +3,19 @@
 @tailwind utilities;
 
 :root {
-  --accent: #378add;
-  --bg-accent: #e6f1fb;
+  /* 맑음(라이트) 토큰. 다크(미드나잇)는 이후 [data-theme="dark"]로 재정의 예정. */
+  --accent: #3182f6;
+  --bg-accent: #eaf2fe;
+  --bg: #f4f6f9;
+  --card: #ffffff;
+  --ink: #191f28;
+  --sub: #8b95a1;
+  --faint: #b0b8c1;
+  --line: #eef0f3;
+  --chip: #f2f4f6;
+  --up: #f04452;      /* 지출/증가 */
+  --good: #0284c7;    /* 수입/감소 */
+  --card-sh: 0 6px 18px -10px rgba(25, 31, 40, 0.22);
 }
 html, body {
   /* clip으로 가로 오버플로만 잘라냄. hidden을 쓰면 overflow-y가 auto로 강제 전환돼
@@ -13,7 +24,9 @@ html, body {
   overscroll-behavior-y: none;
 }
 body {
-  @apply bg-neutral-50 text-neutral-900 antialiased;
+  @apply antialiased;
+  background: var(--bg);
+  color: var(--ink);
   min-height: 100dvh;
 }
 * {
@@ -23,4 +36,23 @@ body {
 /* iOS는 폰트 16px 미만 입력창에 포커스하면 화면을 확대함 → 확대 방지 */
 input, select, textarea {
   font-size: 16px;
+}
+/* number 입력창의 위·아래 스피너 화살표 제거(자판만 뜨게) */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+/* 모션: 등장(페이드업)·팝(펼침). 상태 변화·화면 진입에 자연스러운 트랜지션을 준다. */
+@keyframes enterUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes popIn { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+.anim-enter { animation: enterUp 0.34s cubic-bezier(.2,.8,.2,1) both; }
+.anim-pop { animation: popIn 0.18s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .anim-enter, .anim-pop { animation: none !important; }
 }

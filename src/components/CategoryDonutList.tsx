@@ -29,7 +29,7 @@ export default function CategoryDonutList({ year, month }: { year: number; month
       .sort((a, b) => (a.date < b.date ? 1 : -1));
 
   if (breakdown.length === 0) {
-    return <p className="text-sm text-neutral-400 text-center mt-6">이 달엔 지출이 없어요.</p>;
+    return <p className="text-sm text-[color:var(--sub)] text-center mt-6">이 달엔 지출이 없어요.</p>;
   }
 
   let acc = 0;
@@ -41,7 +41,7 @@ export default function CategoryDonutList({ year, month }: { year: number; month
   });
 
   return (
-    <div className="bg-white border border-neutral-200 rounded-xl p-4">
+    <div className="bg-[color:var(--card)] border border-[color:var(--line)] rounded-[18px] shadow-card p-4">
       <div className="flex items-center gap-4 mb-3">
         <svg viewBox="0 0 42 42" className="w-[78px] h-[78px] shrink-0">
           {arcs.map((a, i) => (
@@ -51,21 +51,21 @@ export default function CategoryDonutList({ year, month }: { year: number; month
               style={{ transition: `stroke-dasharray ${((a.pct / 100) * 0.8).toFixed(3)}s linear ${((a.offset / 100) * 0.8).toFixed(3)}s` }} />
           ))}
         </svg>
-        <div className="text-[11px] text-neutral-500">카테고리별<br /><b className="text-base text-neutral-900">{total.toLocaleString()}원</b></div>
+        <div className="text-[11px] text-[color:var(--sub)]">카테고리별<br /><b className="text-base text-[color:var(--ink)]">{total.toLocaleString()}원</b></div>
       </div>
 
-      <div className="flex flex-col border-t border-neutral-100 pt-1">
+      <div className="flex flex-col border-t border-[color:var(--line)] pt-1">
         {breakdown.map(({ category, amount }) => {
           const open = expanded === category;
           const pct = total ? Math.round((amount / total) * 100) : 0;
           return (
-            <div key={category} className="border-t border-neutral-50 first:border-t-0">
+            <div key={category} className="border-t border-[color:var(--line)] first:border-t-0">
               <button className="w-full flex items-center gap-2 py-2 text-sm" onClick={() => setExpanded(open ? null : category)}>
                 <span className="w-2.5 h-2.5 rounded-[3px] shrink-0" style={{ background: colorOf(category) }} />
                 <span className="flex-1 text-left">{category}</span>
-                <span className="text-[10px] text-neutral-400">{pct}%</span>
+                <span className="text-[10px] text-[color:var(--sub)]">{pct}%</span>
                 <span className="font-medium min-w-[56px] text-right">{amount.toLocaleString()}</span>
-                <i className={`ti ti-chevron-${open ? "up" : "down"} text-sm text-neutral-300`} aria-hidden="true" />
+                <i className={`ti ti-chevron-${open ? "up" : "down"} text-sm text-[color:var(--faint)]`} aria-hidden="true" />
               </button>
               <div className="grid transition-[grid-template-rows] duration-300 ease-out" style={{ gridTemplateRows: open ? "1fr" : "0fr" }}>
                 <div className="overflow-hidden">
@@ -74,7 +74,7 @@ export default function CategoryDonutList({ year, month }: { year: number; month
                       <button key={t.id} className="w-full flex items-center gap-2 text-left" onClick={() => setDetailTx(t)}>
                         <div className="flex-1 min-w-0">
                           <p className="text-[13px] truncate">{t.description || "(내용 없음)"}</p>
-                          <p className="text-[11px] text-neutral-400">{t.date.slice(5)}</p>
+                          <p className="text-[11px] text-[color:var(--sub)]">{t.date.slice(5)}</p>
                         </div>
                         <span className="text-[13px] font-medium">-{t.amount.toLocaleString()}</span>
                       </button>

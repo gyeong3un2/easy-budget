@@ -3,8 +3,8 @@ import { useAuth } from "../lib/auth";
 
 type Mode = "login" | "signup" | "reset";
 
-const INPUT = "w-full px-3.5 py-3 border border-neutral-200 rounded-xl text-[15px] outline-none";
-const PWWRAP = "flex items-center border border-neutral-200 rounded-xl px-3.5";
+const INPUT = "w-full px-3.5 py-3 border border-[color:var(--line)] rounded-xl text-[15px] outline-none";
+const PWWRAP = "flex items-center border border-[color:var(--line)] rounded-xl px-3.5";
 const PWINPUT = "flex-1 py-3 text-[15px] outline-none bg-transparent min-w-0";
 const PRIMARY = "w-full bg-[color:var(--accent)] disabled:opacity-40 text-white rounded-xl py-3 text-sm font-medium";
 
@@ -27,7 +27,7 @@ export default function Login() {
 
   const eye = (
     <button type="button" onClick={() => setShow((s) => !s)} aria-label="비밀번호 표시" className="pl-2">
-      <i className={`ti ti-${show ? "eye-off" : "eye"} text-lg text-neutral-400`} aria-hidden="true" />
+      <i className={`ti ti-${show ? "eye-off" : "eye"} text-lg text-[color:var(--sub)]`} aria-hidden="true" />
     </button>
   );
   const pwType = show ? "text" : "password";
@@ -38,7 +38,7 @@ export default function Login() {
     return (
       <div className="max-w-md mx-auto min-h-screen flex flex-col justify-center p-6">
         <p className="text-[22px] font-medium mb-1">새 비밀번호 설정</p>
-        <p className="text-sm text-neutral-500 mb-6">새로 쓸 비밀번호를 입력하세요</p>
+        <p className="text-sm text-[color:var(--sub)] mb-6">새로 쓸 비밀번호를 입력하세요</p>
         <div className={`${PWWRAP} mb-2.5`}>
           <input className={PWINPUT} type={pwType} value={pw} onChange={(e) => setPw(e.target.value)} placeholder="새 비밀번호 (8자 이상)" />
           {eye}
@@ -67,7 +67,7 @@ export default function Login() {
     return (
       <div className="max-w-md mx-auto min-h-screen flex flex-col justify-center p-6">
         <p className="text-[18px] font-medium mb-1">비밀번호 재설정</p>
-        <p className="text-sm text-neutral-500 mb-6">가입한 이메일로 재설정 링크를 보내드려요</p>
+        <p className="text-sm text-[color:var(--sub)] mb-6">가입한 이메일로 재설정 링크를 보내드려요</p>
         <input className={`${INPUT} mb-3`} type="email" autoCapitalize="none" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="이메일" />
         {err && <p className="text-xs text-red-500 mb-2">{err}</p>}
         {msg && <p className="text-xs text-green-600 mb-2">{msg}</p>}
@@ -75,7 +75,7 @@ export default function Login() {
           onClick={() => run(async () => { await sendReset(email); setMsg("재설정 링크를 메일로 보냈어요. 메일함을 확인하세요."); })}>
           재설정 링크 받기
         </button>
-        <button className="text-xs text-neutral-500" onClick={() => { setMode("login"); setErr(""); setMsg(""); }}>로그인으로 돌아가기</button>
+        <button className="text-xs text-[color:var(--sub)]" onClick={() => { setMode("login"); setErr(""); setMsg(""); }}>로그인으로 돌아가기</button>
       </div>
     );
   }
@@ -99,7 +99,7 @@ export default function Login() {
   return (
     <div className="max-w-md mx-auto min-h-screen flex flex-col justify-center p-6">
       <p className="text-[22px] font-medium mb-1">가계부</p>
-      <p className="text-sm text-neutral-500 mb-6">{isSignup ? "회원가입" : "이메일로 로그인해요"}</p>
+      <p className="text-sm text-[color:var(--sub)] mb-6">{isSignup ? "회원가입" : "이메일로 로그인해요"}</p>
 
       {isSignup && (
         <input className={`${INPUT} mb-2.5`} value={name} onChange={(e) => setName(e.target.value)} placeholder="이름 (표시 이름)" />
@@ -143,7 +143,7 @@ export default function Login() {
       <button className={PRIMARY} disabled={busy || !canSubmit} onClick={submit}>
         {isSignup ? "가입하기" : "로그인"}
       </button>
-      <button className="text-xs text-neutral-500 mt-3.5 mx-auto"
+      <button className="text-xs text-[color:var(--sub)] mt-3.5 mx-auto"
         onClick={() => { setMode(isSignup ? "login" : "signup"); setErr(""); setMsg(""); setPw(""); setPw2(""); setName(""); }}>
         {isSignup ? "이미 계정이 있나요? 로그인" : "처음이신가요? 회원가입"}
       </button>

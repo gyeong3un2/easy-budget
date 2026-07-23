@@ -184,6 +184,10 @@ export function useMyMembership(): LedgerMember | undefined {
   useEffect(() => { supabase.auth.getUser().then(({ data }) => setUid(data.user?.id ?? null)); }, []);
   return members.find((m) => m.userId === uid);
 }
+// 현재 가계부에서 내가 방장(owner)인지. 가계부 정보(카테고리·카드·고정지출 등) 수정 권한 판별용.
+export function useIsOwner(): boolean {
+  return useMyMembership()?.role === "owner";
+}
 export function usePendingRequests(): JoinRequest[] {
   const id = useCurrentLedgerId();
   const [rows, setRows] = useState<JoinRequest[]>([]);

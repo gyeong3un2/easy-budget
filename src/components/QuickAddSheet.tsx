@@ -6,10 +6,12 @@ import { addTransaction, getRules, getCurrentLedgerId, getDefaultCard, registerI
 import { useCategories, useLedgers } from "../hooks/useLiveData";
 import { useTxFormMeta } from "../hooks/useTxFormMeta";
 import { CategoryRule, TxKind } from "../types";
+import { catHex } from "../lib/categoryColor";
 import ChipSelect from "./ChipSelect";
 import SlideToggle from "./SlideToggle";
 
 const today = () => new Date().toISOString().slice(0, 10);
+type Field = "cat" | "card" | "who" | null;
 
 export default function QuickAddSheet({ onClose, initialDate, initialText, initialLedgerId }: { onClose: () => void; initialDate?: string; initialText?: string; initialLedgerId?: string }) {
   const categories = useCategories();
@@ -23,6 +25,7 @@ export default function QuickAddSheet({ onClose, initialDate, initialText, initi
   const [override, setOverride] = useState<string | null>(null);
   const [cardId, setCardId] = useState<string | undefined>();
   const [participantIds, setParticipantIds] = useState<string[]>([]);
+  const [open, setOpen] = useState<Field>(null);
   const [showDetail, setShowDetail] = useState(false);
   const [installmentOn, setInstallmentOn] = useState(false);
   const [months, setMonths] = useState(3);
@@ -37,24 +40,15 @@ export default function QuickAddSheet({ onClose, initialDate, initialText, initi
     }
   }, [ledgerId]);
 
-  // 멤버가 로드되면 '나'를 기본 참여자로 선택
-  useEffect(() => {
-    if (myMemberId) setParticipantIds([myMemberId]);
-  }, [myMemberId]);
+  useEffect(() => { if (myMemberId) setParticipantIds([myMemberId]); }, [myMemberId]);
 
   const parsed = useMemo(() => parseExpense(text), [text]);
   const autoCategory = useMemo(() => categorize(parsed.description, rules), [parsed.description, rules]);
   const category = override ?? autoCategory;
   const isIncome = kind === "income";
-
-  // 접힌 '상세'에 현재 선택값 요약을 보여줘 뭘 골랐는지 모른 채 저장하는 걸 방지
-  const dateLabel = date === today() ? "오늘" : date.slice(5).replace("-", "/");
+  const catObj = categories.find((c) => c.name === category);
   const cardName = cards.find((c) => c.id === cardId)?.name;
-  const whoLabel = participantIds.map((id) => members.find((m) => m.id === id)?.nickname).filter(Boolean).join("·");
-  const detailSummary = (isIncome
-    ? [dateLabel]
-    : [dateLabel, cards.length ? (cardName ?? "카드 없음") : null, whoLabel || "참여자 없음"]
-  ).filter(Boolean).join(" · ");
+  const whoLabel = participantIds.map((id) => members.find((m) => m.id === id)?.nickname || (id === myMemberId ? "나" : "")).filter(Boolean).join("·");
 
   async function save() {
     if (parsed.amount == null || parsed.amount <= 0) return;
@@ -80,87 +74,135 @@ export default function QuickAddSheet({ onClose, initialDate, initialText, initi
     onClose();
   }
 
+  const rowCls = "flex items-center justify-between gap-3 py-2.5 border-t border-[color:var(--line)] first:border-t-0 min-h-[46px]";
+  const labelCls = "text-[12.5px] text-[color:var(--sub)] shrink-0";
+  const pill = (fld: Exclude<Field, null>, node: React.ReactNode) => (
+    <button onClick={() => setOpen(open === fld ? null : fld)}
+      className={`inline-flex items-center gap-1.5 text-[13px] font-semibold rounded-full border px-3 py-1.5 ${open === fld ? "border-[color:var(--accent)] text-[color:var(--accent)]" : "border-[color:var(--line)] bg-[color:var(--card)]"}`}>
+      {node}<i className="ti ti-chevron-down text-xs text-[color:var(--sub)]" aria-hidden="true" />
+    </button>
+  );
+
   return (
     <BottomSheet onClose={onClose}>
+      {ledgers.length > 1 && (
+        <div className="mb-3">
+          <ChipSelect options={ledgers.map((l) => ({ id: l.id!, label: l.name, icon: "book" }))}
+            isActive={(id) => id === ledgerId} onPick={setLedgerId} />
+        </div>
+      )}
 
-        {ledgers.length > 1 && (
-          <div className="mb-2.5">
-            <ChipSelect options={ledgers.map((l) => ({ id: l.id!, label: l.name, icon: "book" }))}
-              isActive={(id) => id === ledgerId} onPick={setLedgerId} />
-          </div>
-        )}
-
-        <div className="mb-2.5">
-          <SlideToggle value={kind} onChange={setKind}
-            options={[{ key: "expense", label: "지출", activeText: "text-red-500" }, { key: "income", label: "수입", activeText: "text-[color:var(--accent)]" }]} />
+      {/* 정보 카드: 입력이 있을 때만 위쪽에 뜬다. 값은 눌러서 바로 수정 */}
+      {text.trim() && (
+      <div className="rounded-2xl border border-[color:var(--line)] bg-[color:color-mix(in_srgb,var(--chip)_45%,transparent)] px-4 py-1.5">
+        <div className="py-1">
+          <SlideToggle value={kind} onChange={(k) => { setKind(k); setOpen(null); }}
+            options={[{ key: "expense", label: "지출", activeText: "text-[color:var(--up)]" }, { key: "income", label: "수입", activeText: "text-[color:var(--good)]" }]} />
         </div>
 
-        <input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} ref={inputRef} value={text} onChange={(e) => { setText(e.target.value); setOverride(null); }}
-          placeholder={isIncome ? "급여 300만" : "스벅 5천"}
-          className="w-full px-3.5 py-2.5 border border-[color:var(--accent)] rounded-xl text-[15px] outline-none mb-2" />
+        <div className={rowCls}>
+          <span className={labelCls}>내용</span>
+          {parsed.description
+            ? <b className="text-[14.5px] font-bold truncate">{parsed.description}</b>
+            : <span className="text-[13px] text-[color:var(--faint)]">입력하면 채워져요</span>}
+        </div>
 
-        <div className="text-center mb-2.5">
-          <span className="text-2xl font-medium">{(parsed.amount ?? 0).toLocaleString()}</span>
-          <span className="text-sm text-neutral-500">원</span>
+        <div className={rowCls}>
+          <span className={labelCls}>금액</span>
+          {parsed.amount
+            ? <b className="text-[14.5px] font-bold tabular-nums"><span>{parsed.amount.toLocaleString()}</span><span className="font-medium text-[color:var(--sub)]">원</span></b>
+            : <span className="text-[13px] text-[color:var(--faint)]">금액을 적어주세요</span>}
         </div>
 
         {!isIncome && (
-          <div className="mb-2.5">
-            <ChipSelect options={categories.map((c) => ({ id: c.name, label: c.name }))}
-              isActive={(id) => id === category} onPick={setOverride} />
-          </div>
-        )}
-
-        {!isIncome && (
-          <div className="flex items-center justify-between px-3.5 py-2 border border-neutral-200 rounded-xl mb-2.5">
-            <span className="flex items-center gap-1.5 text-sm text-neutral-600"><i className="ti ti-calendar-repeat text-base" aria-hidden="true" /> 할부</span>
-            <div className="flex items-center gap-2">
-              {installmentOn && (
-                <span className="flex items-center gap-1 text-xs text-neutral-500">
-                  <input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} type="number" inputMode="numeric" min={2} max={60} value={months} onChange={(e) => setMonths(Number(e.target.value) || 2)}
-                    className="w-12 text-right border border-neutral-200 rounded px-1.5 py-1 outline-none" />개월
-                  <span className="text-[color:var(--accent)] font-medium">· 월 {Math.round((parsed.amount ?? 0) / months).toLocaleString()}</span>
-                </span>
-              )}
-              <button onClick={() => setInstallmentOn((v) => !v)}
-                className={`w-10 h-5 rounded-full relative transition-colors ${installmentOn ? "bg-[color:var(--accent)]" : "bg-neutral-300"}`}>
-                <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all ${installmentOn ? "right-0.5" : "left-0.5"}`} />
-              </button>
+          <>
+            <div className={rowCls}>
+              <span className={labelCls}>분류</span>
+              {pill("cat", <><span className="w-2.5 h-2.5 rounded-full" style={{ background: catHex(catObj?.color) }} />{category}</>)}
             </div>
-          </div>
+            {open === "cat" && (
+              <div className="pb-2.5">
+                <ChipSelect options={categories.map((c) => ({ id: c.name, label: c.name }))}
+                  isActive={(id) => id === category} onPick={(id) => { setOverride(id); setOpen(null); }} />
+              </div>
+            )}
+
+            {cards.length > 0 && (
+              <>
+                <div className={rowCls}>
+                  <span className={labelCls}>결제</span>
+                  {pill("card", <>{cardName ?? "선택"}</>)}
+                </div>
+                {open === "card" && (
+                  <div className="pb-2.5 anim-pop">
+                    <ChipSelect options={cards.map((c) => ({ id: c.id!, label: c.name, icon: "credit-card" }))}
+                      isActive={(id) => id === cardId} onPick={(id) => { setCardId(id); setOpen(null); }} />
+                  </div>
+                )}
+              </>
+            )}
+
+            {members.length > 0 && (
+              <>
+                <div className={rowCls}>
+                  <span className={labelCls}>함께한 사람</span>
+                  {pill("who", <>{whoLabel || "없음"}</>)}
+                </div>
+                {open === "who" && (
+                  <div className="pb-2.5 anim-pop">
+                    <ChipSelect options={members.map((m) => ({ id: m.id!, label: m.id === myMemberId ? "나" : m.nickname }))}
+                      isActive={(id) => participantIds.includes(id)}
+                      onPick={(id) => setParticipantIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))} />
+                  </div>
+                )}
+              </>
+            )}
+
+          </>
         )}
 
         <button onClick={() => setShowDetail((v) => !v)}
-          className="w-full flex items-center justify-center gap-1 text-xs py-1.5 mb-1 min-w-0">
-          <span className="text-neutral-400 shrink-0">상세</span>
-          {!showDetail && <span className="text-neutral-500 truncate">· {detailSummary}</span>}
-          <i className={`ti ti-chevron-${showDetail ? "up" : "down"} text-sm text-neutral-400 shrink-0`} aria-hidden="true" />
+          className="w-full flex items-center justify-center gap-1 text-[12px] text-[color:var(--sub)] py-2 border-t border-[color:var(--line)]">
+          상세 <i className={`ti ti-chevron-${showDetail ? "up" : "down"} text-sm`} aria-hidden="true" />
         </button>
-
         {showDetail && (
-          <div className="mb-2">
-            <div className="flex items-center justify-between px-3.5 py-2 bg-white border border-neutral-200 rounded-xl mb-2 text-sm">
-              <span className="text-neutral-500">날짜</span>
-              <input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} type="date" value={date} onChange={(e) => setDate(e.target.value)} className="text-right outline-none" />
+          <div className="anim-pop">
+            <div className={rowCls}>
+              <span className={labelCls}>날짜</span>
+              <input autoComplete="off" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="text-right outline-none text-[13.5px] font-semibold bg-transparent" />
             </div>
-            {!isIncome && cards.length > 0 && (
-              <div className="mb-2">
-                <ChipSelect options={cards.map((c) => ({ id: c.id!, label: c.name, icon: "credit-card" }))}
-                  isActive={(id) => id === cardId} onPick={setCardId} />
-              </div>
-            )}
             {!isIncome && (
-              <ChipSelect options={members.map((m) => ({ id: m.id!, label: m.id === myMemberId ? "나" : m.nickname }))}
-                isActive={(id) => participantIds.includes(id)}
-                onPick={(id) => setParticipantIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))} />
+              <div className={rowCls}>
+                <span className={labelCls}>할부</span>
+                <div className="flex items-center gap-2">
+                  {installmentOn && (
+                    <span className="flex items-center gap-1 text-xs text-[color:var(--sub)]">
+                      <input autoComplete="off" type="number" inputMode="numeric" min={2} max={60} value={months} onChange={(e) => setMonths(Number(e.target.value) || 2)}
+                        className="w-11 text-right border border-[color:var(--line)] rounded px-1.5 py-1 outline-none bg-[color:var(--card)]" />개월
+                      <span className="text-[color:var(--accent)] font-semibold">· 월 {Math.round((parsed.amount ?? 0) / months).toLocaleString()}</span>
+                    </span>
+                  )}
+                  <button onClick={() => setInstallmentOn((v) => !v)}
+                    className={`w-10 h-5 rounded-full relative transition-colors ${installmentOn ? "bg-[color:var(--accent)]" : "bg-neutral-300"}`}>
+                    <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all ${installmentOn ? "right-0.5" : "left-0.5"}`} />
+                  </button>
+                </div>
+              </div>
             )}
           </div>
         )}
+      </div>
+      )}
 
-        <button onClick={save} disabled={!parsed.amount}
-          className="w-full flex items-center justify-center gap-1.5 bg-[color:var(--accent)] disabled:opacity-40 text-white rounded-xl py-3 text-sm font-medium mt-1">
-          <i className="ti ti-check text-lg" aria-hidden="true" /> {!isIncome && installmentOn ? `${months}개월 할부 등록` : "저장"}
-        </button>
+      {/* 입력란: 카드 아래에 고정 */}
+      <input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} ref={inputRef} value={text} onChange={(e) => { setText(e.target.value); setOverride(null); }}
+        placeholder={isIncome ? "예: 급여 300만" : "예: 스타벅스 5000"}
+        className="w-full px-4 py-3 mt-3 bg-[color:var(--chip)] border border-[color:var(--line)] rounded-2xl text-[16px] outline-none focus:border-[color:var(--accent)]" />
+
+      <button onClick={save} disabled={!parsed.amount}
+        className="w-full flex items-center justify-center gap-1.5 bg-[color:var(--accent)] disabled:opacity-40 text-white rounded-2xl py-3.5 text-[15px] font-bold mt-3 shadow-[0_10px_20px_-8px_var(--accent)]">
+        {!isIncome && installmentOn ? `${months}개월 할부 등록` : "저장"}
+      </button>
     </BottomSheet>
   );
 }

@@ -14,7 +14,7 @@ export default function CommaInput({
 }) {
   const [text, setText] = useState(value ? value.toLocaleString() : "");
   return (
-    <input
+    <input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
       inputMode="numeric"
       value={text}
       placeholder={placeholder}

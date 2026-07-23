@@ -6,6 +6,17 @@ import { resetLedgerCache } from "./api";
 // 이메일 확인/재설정 링크가 돌아올 주소 (로컬 "/", 배포 "/simple-budget/")
 const redirectUrl = `${window.location.origin}${import.meta.env.BASE_URL}`;
 
+// 마지막으로 로그인했던 계정 id (기기-로컬). 세션의 계정이 바뀌면 이전 계정의
+// 가계부 로컬 선택을 비워 다른 계정으로 새지 않게 한다 (로그아웃 없이 바로 전환 포함).
+const LAST_UID_KEY = "sb.lastUserId";
+function syncAccount(session: Session | null) {
+  const uid = session?.user?.id ?? null;
+  const prev = localStorage.getItem(LAST_UID_KEY);
+  if (prev && prev !== uid) resetLedgerCache(); // 계정이 실제로 바뀐 경우에만 초기화
+  if (uid) localStorage.setItem(LAST_UID_KEY, uid);
+  else localStorage.removeItem(LAST_UID_KEY);
+}
+
 type AuthValue = {
   session: Session | null;
   loading: boolean;
@@ -26,8 +37,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [recovery, setRecovery] = useState(false);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => { setSession(data.session); setLoading(false); });
+    supabase.auth.getSession().then(({ data }) => { syncAccount(data.session); setSession(data.session); setLoading(false); });
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
+      syncAccount(s); // 계정이 바뀌면 이전 계정의 가계부 로컬 선택 제거
       setSession(s);
       if (event === "PASSWORD_RECOVERY") setRecovery(true);
     });

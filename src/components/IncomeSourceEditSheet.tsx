@@ -28,19 +28,19 @@ export default function IncomeSourceEditSheet({
     <BottomSheet onClose={onClose}>
         <p className="text-[15px] font-medium mb-3">{title}</p>
 
-        <label className="block text-[11px] text-neutral-400 mb-1">이름</label>
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="예: 월급" autoFocus
-          className="w-full px-3.5 py-2.5 border border-neutral-200 rounded-xl text-sm outline-none mb-3" />
+        <label className="block text-[11px] text-[color:var(--sub)] mb-1">이름</label>
+        <input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} value={name} onChange={(e) => setName(e.target.value)} placeholder="예: 월급" autoFocus
+          className="w-full px-3.5 py-2.5 border border-[color:var(--line)] rounded-xl text-sm outline-none mb-3" />
 
-        <label className="block text-[11px] text-neutral-400 mb-1">금액</label>
+        <label className="block text-[11px] text-[color:var(--sub)] mb-1">금액</label>
         <CommaInput value={amount} onCommit={setAmount} placeholder="0"
-          className="w-full px-3.5 py-2.5 border border-neutral-200 rounded-xl text-sm text-right outline-none mb-3" />
+          className="w-full px-3.5 py-2.5 border border-[color:var(--line)] rounded-xl text-sm text-right outline-none mb-3" />
 
-        <label className="block text-[11px] text-neutral-400 mb-1">입금일</label>
+        <label className="block text-[11px] text-[color:var(--sub)] mb-1">입금일</label>
         <div className="flex items-center gap-1.5 text-sm mb-4">
           매월
-          <input type="number" min={1} max={31} value={day} onChange={(e) => setDay(Number(e.target.value) || 1)}
-            className="w-14 text-right border border-neutral-200 rounded px-2 py-1.5 outline-none" />
+          <input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} type="number" inputMode="numeric" min={1} max={31} value={day} onChange={(e) => setDay(Number(e.target.value) || 1)}
+            className="w-14 text-right border border-[color:var(--line)] rounded px-2 py-1.5 outline-none" />
           일
         </div>
 

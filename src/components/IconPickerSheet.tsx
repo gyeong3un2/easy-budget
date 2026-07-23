@@ -18,7 +18,7 @@ export default function IconPickerSheet({
           {ICON_CHOICES.map((ic) => (
             <button key={ic} onClick={() => { onPick(ic); onClose(); }} aria-label={ic}
               className={`aspect-square rounded-lg flex items-center justify-center border ${
-                ic === current ? "bg-[color:var(--bg-accent)] border-[color:var(--accent)] text-[color:var(--accent)]" : "border-neutral-200 text-neutral-500"
+                ic === current ? "bg-[color:var(--bg-accent)] border-[color:var(--accent)] text-[color:var(--accent)]" : "border-[color:var(--line)] text-[color:var(--sub)]"
               }`}>
               <i className={`ti ti-${ic} text-lg`} aria-hidden="true" />
             </button>

@@ -3,9 +3,11 @@ import { Card, Transaction } from "../types";
 export interface CardBill {
   monthlyUsage: number;
   nextPaymentDate: string | null;
-  billAmount: number;    // pending + prefunded (paid 제외)
-  needToDeposit: number; // pending 만
+  billAmount: number;    // 건별: pending + prefunded(paid 제외) / 금액: 창 전체 합
+  needToDeposit: number; // 건별: pending 합 / 금액: max(0, billAmount - deposited)
   items: Transaction[];  // 이번 청구 창에 속한 거래(신용카드만, 결제일 기준 정렬 아님)
+  deposited: number;     // 금액 정산 모드에서 이번 회차에 넣어둔 금액(회차 무효면 0)
+  cycleKey: string | null; // 이번 결제 회차 키(=결제일 ISO). 금액 정산 저장에 사용.
 }
 
 // 결제일이 임박(withinDays 이내)하고 아직 통장에 넣을 돈이 남은 신용카드 알림.
@@ -56,7 +58,7 @@ export function cardBill(card: Card, allTxs: Transaction[], today: Date): CardBi
     .reduce((s, t) => s + t.amount, 0);
 
   if (card.type === "check") {
-    return { monthlyUsage, nextPaymentDate: null, billAmount: 0, needToDeposit: 0, items: [] };
+    return { monthlyUsage, nextPaymentDate: null, billAmount: 0, needToDeposit: 0, items: [], deposited: 0, cycleKey: null };
   }
 
   // 오늘이 속한 사용기간 창 = 지금 쌓이는 청구서. 그 창의 결제일이 "다음 결제예정".
@@ -67,12 +69,22 @@ export function cardBill(card: Card, allTxs: Transaction[], today: Date): CardBi
     (w) => today.getTime() >= w.start.getTime() && today.getTime() <= w.end.getTime(),
   );
 
-  if (!current) return { monthlyUsage, nextPaymentDate: null, billAmount: 0, needToDeposit: 0, items: [] };
+  if (!current) return { monthlyUsage, nextPaymentDate: null, billAmount: 0, needToDeposit: 0, items: [], deposited: 0, cycleKey: null };
 
   const inWindow = txs.filter((t) => {
     const d = parse(t.date);
     return d.getTime() >= current.start.getTime() && d.getTime() <= current.end.getTime();
   });
+  const cycleKey = iso(current.paymentDate);
+
+  if (card.settleMode === "amount") {
+    // 금액 정산: 건별 상태 대신 창 전체 합에서 이번 회차에 넣어둔 금액을 뺀 나머지.
+    const billAmount = inWindow.reduce((s, t) => s + t.amount, 0);
+    const deposited = card.prepaidCycle === cycleKey ? (card.prepaidAmount ?? 0) : 0;
+    const needToDeposit = Math.max(0, billAmount - deposited);
+    return { monthlyUsage, nextPaymentDate: cycleKey, billAmount, needToDeposit, items: inWindow, deposited, cycleKey };
+  }
+
   const billAmount = inWindow
     .filter((t) => t.settlement !== "paid")
     .reduce((s, t) => s + t.amount, 0);
@@ -80,5 +92,5 @@ export function cardBill(card: Card, allTxs: Transaction[], today: Date): CardBi
     .filter((t) => (t.settlement ?? "pending") === "pending")
     .reduce((s, t) => s + t.amount, 0);
 
-  return { monthlyUsage, nextPaymentDate: iso(current.paymentDate), billAmount, needToDeposit, items: inWindow };
+  return { monthlyUsage, nextPaymentDate: cycleKey, billAmount, needToDeposit, items: inWindow, deposited: 0, cycleKey };
 }

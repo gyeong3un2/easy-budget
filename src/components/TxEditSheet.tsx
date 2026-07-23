@@ -41,19 +41,19 @@ export default function TxEditSheet({ tx, onClose }: { tx: Transaction; onClose:
             options={[{ key: "expense", label: "지출", activeText: "text-red-500" }, { key: "income", label: "수입", activeText: "text-[color:var(--accent)]" }]} />
         </div>
 
-        <label className="block text-[11px] text-neutral-400 mb-1">금액</label>
+        <label className="block text-[11px] text-[color:var(--sub)] mb-1">금액</label>
         <div className="flex items-baseline gap-1 border border-[color:var(--accent)] rounded-xl px-3.5 py-2.5 mb-2.5">
           <CommaInput value={amount} onCommit={setAmount} placeholder="0" className="flex-1 text-[15px] outline-none text-right bg-transparent" />
-          <span className="text-sm text-neutral-500">원</span>
+          <span className="text-sm text-[color:var(--sub)]">원</span>
         </div>
 
-        <label className="block text-[11px] text-neutral-400 mb-1">내용</label>
-        <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="내용"
-          className="w-full px-3.5 py-2.5 border border-neutral-200 rounded-xl text-[15px] outline-none mb-2.5" />
+        <label className="block text-[11px] text-[color:var(--sub)] mb-1">내용</label>
+        <input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="내용"
+          className="w-full px-3.5 py-2.5 border border-[color:var(--line)] rounded-xl text-[15px] outline-none mb-2.5" />
 
         {!isIncome && categories.length > 0 && (
           <>
-            <label className="block text-[11px] text-neutral-400 mb-1">분류</label>
+            <label className="block text-[11px] text-[color:var(--sub)] mb-1">분류</label>
             <div className="mb-2.5">
               <ChipSelect options={categories.map((c) => ({ id: c.name, label: c.name }))}
                 isActive={(id) => id === category} onPick={setCategory} />
@@ -61,14 +61,14 @@ export default function TxEditSheet({ tx, onClose }: { tx: Transaction; onClose:
           </>
         )}
 
-        <label className="block text-[11px] text-neutral-400 mb-1">날짜</label>
-        <div className="flex items-center px-3.5 py-2 border border-neutral-200 rounded-xl mb-2.5 text-sm">
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full outline-none bg-transparent" />
+        <label className="block text-[11px] text-[color:var(--sub)] mb-1">날짜</label>
+        <div className="flex items-center px-3.5 py-2 border border-[color:var(--line)] rounded-xl mb-2.5 text-sm">
+          <input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full outline-none bg-transparent" />
         </div>
 
         {!isIncome && cards.length > 0 && (
           <>
-            <label className="block text-[11px] text-neutral-400 mb-1">카드</label>
+            <label className="block text-[11px] text-[color:var(--sub)] mb-1">카드</label>
             <div className="mb-2.5">
               <ChipSelect options={cards.map((c) => ({ id: c.id!, label: c.name, icon: "credit-card" }))}
                 isActive={(id) => id === cardId}
@@ -79,7 +79,7 @@ export default function TxEditSheet({ tx, onClose }: { tx: Transaction; onClose:
 
         {!isIncome && members.length > 0 && (
           <>
-            <label className="block text-[11px] text-neutral-400 mb-1">함께한 사람</label>
+            <label className="block text-[11px] text-[color:var(--sub)] mb-1">함께한 사람</label>
             <div className="mb-3">
               <ChipSelect options={members.map((m) => ({ id: m.id!, label: m.id === myMemberId ? "나" : m.nickname }))}
                 isActive={(id) => participantIds.includes(id)}
@@ -89,7 +89,7 @@ export default function TxEditSheet({ tx, onClose }: { tx: Transaction; onClose:
         )}
 
         <div className="flex gap-2">
-          <button onClick={onClose} className="px-4 rounded-xl py-3 text-sm font-medium text-neutral-500 bg-neutral-100">취소</button>
+          <button onClick={onClose} className="px-4 rounded-xl py-3 text-sm font-medium text-[color:var(--sub)] bg-[color:var(--chip)]">취소</button>
           <button onClick={save} disabled={amount <= 0}
             className="flex-1 flex items-center justify-center gap-1.5 bg-[color:var(--accent)] disabled:opacity-40 text-white rounded-xl py-3 text-sm font-medium">
             <i className="ti ti-check text-lg" aria-hidden="true" /> 저장

@@ -90,9 +90,12 @@ export async function ensureLedger(): Promise<string | null> {
   setCurrentLedger(chosen);
   return chosen;
 }
-// 로그아웃 시 현재 가계부 초기화 (다른 계정으로 로그인 대비)
+// 로그아웃/계정 전환 시 이 기기에 남은 가계부 로컬 상태를 전부 초기화
+// (이전 계정의 현재/기본/정렬 선택이 다음 계정으로 새지 않도록)
 export function resetLedgerCache() {
   localStorage.removeItem(CUR_KEY);
+  localStorage.removeItem(DEF_KEY);
+  localStorage.removeItem(ORDER_KEY);
 }
 
 // --- transactions ---
@@ -131,12 +134,14 @@ export async function listCategories(ledgerId: string): Promise<Category[]> {
 export async function addCategory(ledgerId: string, name: string, icon = "circle", color = "gray") {
   await supabase.from("categories").insert({ ledgerId, name, icon, color }); touch();
 }
-export async function updateCategory(id: string, ledgerId: string, oldName: string, name: string, icon: string) {
+export async function updateCategory(id: string, ledgerId: string, oldName: string, name: string, icon: string, color?: string) {
   if (name !== oldName) {
     await supabase.from("transactions").update({ category: name }).eq("ledgerId", ledgerId).eq("category", oldName);
     await supabase.from("rules").update({ category: name }).eq("ledgerId", ledgerId).eq("category", oldName);
   }
-  await supabase.from("categories").update({ name, icon }).eq("id", id); touch();
+  const patch: { name: string; icon: string; color?: string } = { name, icon };
+  if (color) patch.color = color;
+  await supabase.from("categories").update(patch).eq("id", id); touch();
 }
 export async function countTxByCategory(ledgerId: string, name: string): Promise<number> {
   const { count } = await supabase.from("transactions").select("id", { count: "exact", head: true })

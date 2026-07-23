@@ -2,7 +2,9 @@ import { useRef, useState } from "react";
 import { useTransactions, useCategories, useIncomeSources, useMembers, useCards } from "../hooks/useLiveData";
 import { dayTotals, monthlyTotal, monthlyIncomeSum } from "../lib/aggregate";
 import { abbrevKRW } from "../lib/format";
+import { catHex } from "../lib/categoryColor";
 import QuickAddSheet from "../components/QuickAddSheet";
+import TxDetailSheet from "../components/TxDetailSheet";
 import Header from "../components/Header";
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
@@ -16,7 +18,7 @@ export default function Calendar() {
   const [ym, setYm] = useState({ y: now.getFullYear(), m: now.getMonth() + 1 });
   const [selected, setSelected] = useState<number>(now.getDate());
   const [sheetDate, setSheetDate] = useState<string | null>(null);
-  const [editTx, setEditTx] = useState<(typeof txs)[number] | null>(null);
+  const [detailTx, setDetailTx] = useState<(typeof txs)[number] | null>(null);
   const touchX = useRef<number | null>(null);
 
   const { y, m } = ym;
@@ -36,8 +38,8 @@ export default function Calendar() {
   const members = useMembers();
   const cards = useCards();
   const cardName = (id?: string) => cards.find((c) => c.id === id)?.name;
-  const iconOf = (name: string) => categories.find((c) => c.name === name)?.icon ?? "dots";
-  const nick = (id: string) => members.find((m) => m.id === id)?.nickname ?? "(나간 멤버)";
+  const catOf = (name: string) => categories.find((c) => c.name === name);
+  const nick = (id: string) => members.find((mm) => mm.id === id)?.nickname ?? "(나간 멤버)";
   const participantsLabel = (ids?: string[]) => (ids ?? []).map(nick).join("·");
 
   const move = (delta: number) => {
@@ -51,7 +53,7 @@ export default function Calendar() {
     if (touchX.current == null) return;
     const dx = e.changedTouches[0].clientX - touchX.current;
     touchX.current = null;
-    if (Math.abs(dx) > 50) move(dx < 0 ? 1 : -1); // 왼쪽=다음, 오른쪽=이전
+    if (Math.abs(dx) > 50) move(dx < 0 ? 1 : -1);
   };
 
   const selectedIso = iso(y, m, selected);
@@ -60,90 +62,103 @@ export default function Calendar() {
 
   return (
     <>
-      <Header title="캘린더" />
-      <div className="p-4">
-        <div className="flex items-center justify-center gap-5 mb-3">
-          <button aria-label="이전 달" onClick={() => move(-1)}><i className="ti ti-chevron-left text-neutral-500" aria-hidden="true" /></button>
-          <span className="text-sm font-medium">{y}년 {m}월</span>
-          <button aria-label="다음 달" onClick={() => move(1)}><i className="ti ti-chevron-right text-neutral-500" aria-hidden="true" /></button>
-        </div>
-
-        <div className="px-1 pb-3.5 mb-3 border-b border-neutral-100 tabular-nums">
-          <div className="flex items-end justify-between gap-2">
-            <div>
-              <p className="text-[12px] text-neutral-400 mb-1">{m}월에 쓴 돈</p>
-              <p className="text-[28px] font-medium text-neutral-900 leading-none tracking-tight">
-                {monthExpense.toLocaleString()}<span className="text-[15px] text-neutral-400 ml-0.5">원</span>
-              </p>
-            </div>
-            {monthIncome > 0 && (
-              <div className="flex items-center gap-1.5 bg-[color:var(--bg-accent)] rounded-full px-2.5 py-1 shrink-0">
-                <span className="w-1.5 h-1.5 rounded-full bg-[color:var(--accent)]" />
-                <span className="text-[12px] text-[color:var(--accent)]">수입 {monthIncome.toLocaleString()}</span>
-              </div>
-            )}
+      <Header
+        left={
+          <div className="flex items-center gap-2.5 text-[15px] font-bold">
+            <button aria-label="이전 달" onClick={() => move(-1)}><i className="ti ti-chevron-left text-[color:var(--sub)] text-lg" aria-hidden="true" /></button>
+            {y}년 {m}월
+            <button aria-label="다음 달" onClick={() => move(1)}><i className="ti ti-chevron-right text-[color:var(--sub)] text-lg" aria-hidden="true" /></button>
+          </div>
+        }
+      />
+      <div className="p-4 space-y-3">
+        {/* 요약 2박스 */}
+        <div className="grid grid-cols-2 gap-2.5 anim-enter">
+          <div className="bg-[color:var(--card)] border border-[color:var(--line)] rounded-2xl p-3.5 shadow-card">
+            <p className="text-[12px] text-[color:var(--sub)]">지출</p>
+            <p className="text-[17px] font-bold tabular-nums mt-0.5">{monthExpense.toLocaleString()}</p>
+          </div>
+          <div className="bg-[color:var(--card)] border border-[color:var(--line)] rounded-2xl p-3.5 shadow-card">
+            <p className="text-[12px] text-[color:var(--sub)]">수입</p>
+            <p className="text-[17px] font-bold tabular-nums mt-0.5 text-[color:var(--good)]">{monthIncome.toLocaleString()}</p>
           </div>
         </div>
 
-        <div onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-          <div className="grid grid-cols-7 text-center text-[10px] text-neutral-400 mb-1">
-            {WEEKDAYS.map((w) => <span key={w}>{w}</span>)}
+        {/* 달력 */}
+        <div className="bg-[color:var(--card)] border border-[color:var(--line)] rounded-[18px] p-3 shadow-card anim-enter" style={{ animationDelay: "60ms" }}
+          onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+          <div className="grid grid-cols-7 text-center text-[11px] mb-1.5">
+            {WEEKDAYS.map((w, i) => (
+              <span key={w} className={i === 0 ? "text-[#f04452]" : i === 6 ? "text-[color:var(--accent)]" : "text-[color:var(--faint)]"}>{w}</span>
+            ))}
           </div>
-          <div className="grid grid-cols-7 gap-0.5">
-            {Array.from({ length: firstWeekday }).map((_, i) => <div key={`e${i}`} />)}
+          <div className="grid grid-cols-7 gap-y-0.5">
+            {Array.from({ length: firstWeekday }).map((_, i) => <div key={`e${i}`} className="min-h-[42px]" />)}
             {Array.from({ length: daysInMonth }).map((_, i) => {
               const day = i + 1;
               const t = totals[day];
               const on = day === selected;
+              const dow = (firstWeekday + i) % 7;
+              const numColor = on ? "text-white" : dow === 0 ? "text-[#f04452]" : dow === 6 ? "text-[color:var(--accent)]" : "text-[color:var(--ink)]";
               return (
                 <button key={day} onClick={() => setSelected(day)}
-                  className={`min-h-[46px] p-1 rounded-lg text-left ${on ? "bg-[color:var(--bg-accent)]" : ""}`}>
-                  <div className={`text-[11px] ${on ? "font-medium text-[color:var(--accent)]" : ""}`}>{day}</div>
-                  {t?.expense ? <div className="text-[9px] text-red-500 leading-tight">-{abbrevKRW(t.expense)}</div> : null}
-                  {t?.income ? <div className="text-[9px] text-[color:var(--accent)] leading-tight">+{abbrevKRW(t.income)}</div> : null}
+                  className={`min-h-[42px] flex flex-col items-center pt-1 rounded-xl transition-colors ${on ? "bg-[color:var(--accent)]" : "active:bg-[color:var(--chip)]"}`}>
+                  <span className={`text-[11.5px] leading-none ${numColor} ${on ? "font-bold" : "font-medium"}`}>{day}</span>
+                  <span className="mt-0.5 leading-tight text-center">
+                    {t?.expense ? <span className={`block text-[8px] tabular-nums ${on ? "text-white/85" : "text-[#f04452]"}`}>-{abbrevKRW(t.expense)}</span> : null}
+                    {t?.income ? <span className={`block text-[8px] tabular-nums ${on ? "text-white/85" : "text-[color:var(--good)]"}`}>+{abbrevKRW(t.income)}</span> : null}
+                  </span>
                 </button>
               );
             })}
           </div>
         </div>
 
-        <div className="mt-4 bg-white border border-neutral-200 rounded-xl p-4">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-sm font-medium">{m}월 {selected}일</span>
-            <button className="text-xs text-[color:var(--accent)] flex items-center gap-1" onClick={() => setSheetDate(selectedIso)}>
-              <i className="ti ti-plus text-sm" aria-hidden="true" /> 이 날짜에 추가
+        {/* 선택일 */}
+        <div className="bg-[color:var(--card)] border border-[color:var(--line)] rounded-[18px] p-4 shadow-card anim-enter" style={{ animationDelay: "120ms" }}>
+          <div className="flex items-center justify-between mb-2.5">
+            <span className="text-[13px] font-bold">{m}월 {selected}일</span>
+            <button className="text-[12.5px] text-[color:var(--accent)] font-semibold flex items-center gap-1" onClick={() => setSheetDate(selectedIso)}>
+              <i className="ti ti-plus text-sm" aria-hidden="true" /> 추가
             </button>
           </div>
           {daySources.map((s) => (
-            <div key={s.id} className="flex items-center gap-2 py-1.5 text-sm">
-              <i className="ti ti-cash text-[color:var(--accent)] text-base" aria-hidden="true" />
-              <span className="flex-1">{s.name}</span>
-              <span className="text-[color:var(--accent)] font-medium">+{s.amount.toLocaleString()}</span>
+            <div key={s.id} className="flex items-center gap-3 py-2.5">
+              <span className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ background: "color-mix(in srgb, #0ea5e9 16%, transparent)", color: "#0ea5e9" }}>
+                <i className="ti ti-cash text-lg" aria-hidden="true" />
+              </span>
+              <span className="flex-1 text-sm font-medium">{s.name}</span>
+              <span className="text-[color:var(--good)] font-bold text-sm tabular-nums">+{s.amount.toLocaleString()}</span>
             </div>
           ))}
           {dayEntries.length === 0 && daySources.length === 0 && (
-            <p className="text-sm text-neutral-400">기록 없음</p>
+            <p className="text-sm text-[color:var(--faint)] py-2">기록 없음</p>
           )}
-          {dayEntries.map((t) => (
-            <button key={t.id} className="w-full flex items-center gap-2 py-1.5 text-sm text-left" onClick={() => setEditTx(t)}>
-              <i className={`ti ti-${t.kind === "income" ? "cash" : iconOf(t.category)} text-base ${t.kind === "income" ? "text-[color:var(--accent)]" : "text-neutral-500"}`} aria-hidden="true" />
-              <span className="flex-1">{t.description || t.category}
-                {cardName(t.cardId) && (
-                  <span className="text-[10px] text-neutral-400"> · <i className="ti ti-credit-card text-[10px]" aria-hidden="true" /> {cardName(t.cardId)}</span>
-                )}
-                {t.kind !== "income" && participantsLabel(t.participantMemberIds) && (
-                  <span className="text-[10px] text-neutral-400"> · {participantsLabel(t.participantMemberIds)}</span>
-                )}
-              </span>
-              <span className={t.kind === "income" ? "text-[color:var(--accent)] font-medium" : "font-medium"}>
-                {t.kind === "income" ? "+" : "-"}{t.amount.toLocaleString()}
-              </span>
-            </button>
-          ))}
+          {dayEntries.map((t) => {
+            const c = catOf(t.category);
+            const hex = t.kind === "income" ? "#0ea5e9" : catHex(c?.color);
+            const parts: string[] = [t.category];
+            const cn = cardName(t.cardId); if (cn) parts.push(cn);
+            if (t.kind !== "income") { const w = participantsLabel(t.participantMemberIds); if (w) parts.push(w); }
+            return (
+              <button key={t.id} className="w-full flex items-center gap-3 py-2.5 text-left active:scale-[0.98] transition-transform" onClick={() => setDetailTx(t)}>
+                <span className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ background: `color-mix(in srgb, ${hex} 16%, transparent)`, color: hex }}>
+                  <i className={`ti ti-${t.kind === "income" ? "cash" : c?.icon ?? "dots"} text-lg`} aria-hidden="true" />
+                </span>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium truncate">{t.description || t.category}</p>
+                  <p className="text-[11.5px] text-[color:var(--faint)] truncate">{parts.join(" · ")}</p>
+                </div>
+                <span className={`text-sm font-bold tabular-nums ${t.kind === "income" ? "text-[color:var(--good)]" : ""}`}>
+                  {t.kind === "income" ? "+" : "-"}{t.amount.toLocaleString()}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
         {sheetDate && <QuickAddSheet initialDate={sheetDate} onClose={() => setSheetDate(null)} />}
-        {editTx && <QuickAddSheet editTx={editTx} onClose={() => setEditTx(null)} />}
+        {detailTx && <TxDetailSheet tx={detailTx} onClose={() => setDetailTx(null)} />}
       </div>
     </>
   );

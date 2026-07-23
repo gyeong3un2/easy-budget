@@ -59,6 +59,33 @@ describe("cardBill", () => {
     const txs = [tx("2026-03-16", 30000), tx("2026-01-01", 5000)];
     expect(cardBill(credit, txs, today).items).toHaveLength(1);
   });
+
+  describe("금액 정산 모드", () => {
+    const amountCard: Card = { ...credit, settleMode: "amount" };
+    const txs = [tx("2026-03-16", 30000, "paid"), tx("2026-04-10", 20000, "prefunded")];
+
+    it("건별 상태 무시하고 창 전체 합을 billAmount로", () => {
+      const bill = cardBill(amountCard, txs, today);
+      expect(bill.billAmount).toBe(50000); // paid여도 포함
+    });
+
+    it("이번 회차에 넣어둔 금액만큼 더 넣을 돈이 줄어든다", () => {
+      const bill = cardBill({ ...amountCard, prepaidAmount: 20000, prepaidCycle: "2026-05-01" }, txs, today);
+      expect(bill.deposited).toBe(20000);
+      expect(bill.needToDeposit).toBe(30000);
+    });
+
+    it("회차 키가 다르면(지난 회차) 넣어둔 금액은 0으로 취급", () => {
+      const bill = cardBill({ ...amountCard, prepaidAmount: 20000, prepaidCycle: "2026-04-01" }, txs, today);
+      expect(bill.deposited).toBe(0);
+      expect(bill.needToDeposit).toBe(50000);
+    });
+
+    it("넣어둔 금액이 청구액 이상이면 더 넣을 돈은 0", () => {
+      const bill = cardBill({ ...amountCard, prepaidAmount: 90000, prepaidCycle: "2026-05-01" }, txs, today);
+      expect(bill.needToDeposit).toBe(0);
+    });
+  });
 });
 
 describe("upcomingCardAlerts", () => {

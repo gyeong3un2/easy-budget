@@ -13,11 +13,11 @@ export default function Header({
   onBack?: () => void;
 }) {
   return (
-    <header className="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-neutral-200 pt-[env(safe-area-inset-top)]">
+    <header className="sticky top-0 z-30 bg-[color:var(--bg)]/90 backdrop-blur border-b border-[color:var(--line)] pt-[env(safe-area-inset-top)]">
       <div className="max-w-md mx-auto h-12 px-3 flex items-center gap-2">
         {onBack && (
           <button aria-label="뒤로" onClick={onBack} className="-ml-1 p-1">
-            <i className="ti ti-arrow-left text-neutral-600 text-xl" aria-hidden="true" />
+            <i className="ti ti-arrow-left text-[color:var(--sub)] text-xl" aria-hidden="true" />
           </button>
         )}
         {left ?? <span className="text-[15px] font-medium">{title}</span>}

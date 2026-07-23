@@ -30,7 +30,7 @@ export default function PullToRefresh({ children }: { children: ReactNode }) {
     >
       <div className="fixed top-0 left-0 right-0 max-w-md mx-auto flex justify-center items-center pointer-events-none z-40"
         style={{ height: refreshing ? 40 : pull, opacity: refreshing ? 1 : Math.min(pull / THRESH, 1), transition: startY.current == null ? "height 0.25s ease-out, opacity 0.25s ease-out" : "none" }}>
-        <i className={`ti ti-refresh text-neutral-400 text-xl ${refreshing ? "animate-spin" : ""}`}
+        <i className={`ti ti-refresh text-[color:var(--sub)] text-xl ${refreshing ? "animate-spin" : ""}`}
           style={{ transform: refreshing ? "none" : `rotate(${pull * 4}deg)` }} aria-hidden="true" />
       </div>
       {children}

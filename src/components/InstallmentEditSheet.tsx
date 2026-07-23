@@ -8,11 +8,12 @@ import { installmentChargeDate } from "../lib/installments";
 const today = () => new Date().toISOString().slice(0, 10);
 
 // 할부 등록/수정 시트 (이름 · 총액 · 개월 · 첫 결제일 · 카테고리)
-export default function InstallmentEditSheet({ title = "할부 추가", initial, onClose, onSave }: {
+export default function InstallmentEditSheet({ title = "할부 추가", initial, onClose, onSave, onDelete }: {
   title?: string;
   initial?: { name: string; total: number; months: number; startDate: string; category: string; cardId?: string };
   onClose: () => void;
   onSave: (f: { name: string; total: number; months: number; startDate: string; category: string; cardId?: string }) => void | Promise<void>;
+  onDelete?: () => void;
 }) {
   const categories = useCategories();
   const cards = useCards();
@@ -31,31 +32,31 @@ export default function InstallmentEditSheet({ title = "할부 추가", initial,
     <BottomSheet onClose={onClose}>
         <p className="text-[15px] font-medium mb-3">{title}</p>
 
-        <label className="block text-[11px] text-neutral-400 mb-1">이름</label>
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="예: 아이폰15" autoFocus
-          className="w-full px-3.5 py-2.5 border border-neutral-200 rounded-xl text-sm outline-none mb-3" />
+        <label className="block text-[11px] text-[color:var(--sub)] mb-1">이름</label>
+        <input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} value={name} onChange={(e) => setName(e.target.value)} placeholder="예: 아이폰15" autoFocus
+          className="w-full px-3.5 py-2.5 border border-[color:var(--line)] rounded-xl text-sm outline-none mb-3" />
 
         <div className="flex gap-2 mb-3">
           <div className="flex-1">
-            <label className="block text-[11px] text-neutral-400 mb-1">총액</label>
+            <label className="block text-[11px] text-[color:var(--sub)] mb-1">총액</label>
             <CommaInput value={total} onCommit={setTotal} placeholder="0"
-              className="w-full px-3.5 py-2.5 border border-neutral-200 rounded-xl text-sm outline-none" />
+              className="w-full px-3.5 py-2.5 border border-[color:var(--line)] rounded-xl text-sm outline-none" />
           </div>
           <div className="w-24">
-            <label className="block text-[11px] text-neutral-400 mb-1">개월</label>
-            <input type="number" min={2} max={60} value={months} onChange={(e) => setMonths(Number(e.target.value) || 2)}
-              className="w-full px-3 py-2.5 border border-neutral-200 rounded-xl text-sm text-right outline-none" />
+            <label className="block text-[11px] text-[color:var(--sub)] mb-1">개월</label>
+            <input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} type="number" inputMode="numeric" min={2} max={60} value={months} onChange={(e) => setMonths(Number(e.target.value) || 2)}
+              className="w-full px-3 py-2.5 border border-[color:var(--line)] rounded-xl text-sm text-right outline-none" />
           </div>
         </div>
 
-        <label className="block text-[11px] text-neutral-400 mb-1">첫 결제일</label>
-        <div className="flex items-center px-3.5 py-2 border border-neutral-200 rounded-xl mb-3 text-sm">
-          <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="w-full outline-none bg-transparent" />
+        <label className="block text-[11px] text-[color:var(--sub)] mb-1">첫 결제일</label>
+        <div className="flex items-center px-3.5 py-2 border border-[color:var(--line)] rounded-xl mb-3 text-sm">
+          <input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="w-full outline-none bg-transparent" />
         </div>
 
         {categories.length > 0 && (
           <>
-            <label className="block text-[11px] text-neutral-400 mb-1">분류</label>
+            <label className="block text-[11px] text-[color:var(--sub)] mb-1">분류</label>
             <div className="mb-3">
               <ChipSelect options={categories.map((c) => ({ id: c.name, label: c.name }))}
                 isActive={(id) => id === cat} onPick={setCategory} />
@@ -65,7 +66,7 @@ export default function InstallmentEditSheet({ title = "할부 추가", initial,
 
         {cards.length > 0 && (
           <>
-            <label className="block text-[11px] text-neutral-400 mb-1">자동이체 출금처</label>
+            <label className="block text-[11px] text-[color:var(--sub)] mb-1">자동이체 출금처</label>
             <div className="mb-3">
               <ChipSelect options={cards.map((c) => ({ id: c.id!, label: c.name, icon: "credit-card" }))}
                 isActive={(id) => id === cardId} onPick={(id) => setCardId((cur) => (cur === id ? undefined : id))} />
@@ -81,6 +82,9 @@ export default function InstallmentEditSheet({ title = "할부 추가", initial,
           className="w-full flex items-center justify-center gap-1.5 bg-[color:var(--accent)] disabled:opacity-40 text-white rounded-xl py-3 text-sm font-medium">
           <i className="ti ti-check text-lg" aria-hidden="true" /> 저장
         </button>
+        {onDelete && (
+          <button onClick={onDelete} className="w-full text-center text-sm text-red-500 py-3 mt-1">할부 취소</button>
+        )}
     </BottomSheet>
   );
 }

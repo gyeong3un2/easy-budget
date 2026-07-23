@@ -32,7 +32,7 @@ export default function InviteSheet({ ledgerId, onClose }: { ledgerId: string; o
   return (
     <BottomSheet onClose={onClose}>
         <p className="text-[15px] font-medium mb-1">멤버 초대</p>
-        <p className="text-xs text-neutral-500 mb-4">10분 안에 상대가 이 코드로 참여를 요청할 수 있어요.</p>
+        <p className="text-xs text-[color:var(--sub)] mb-4">10분 안에 상대가 이 코드로 참여를 요청할 수 있어요.</p>
         <div className="flex gap-2 items-stretch mb-3">
           <div className="flex-1 bg-[color:var(--bg-accent)] border border-dashed border-[color:var(--accent)] rounded-xl py-4 text-center">
             <span className="text-2xl font-medium tracking-widest text-[color:var(--accent)]">{code ?? "…"}</span>
@@ -43,7 +43,7 @@ export default function InviteSheet({ ledgerId, onClose }: { ledgerId: string; o
           </button>
         </div>
         {!expired ? (
-          <p className="text-xs text-neutral-500 text-center">{mm}:{ss < 10 ? "0" : ""}{ss} 후 만료</p>
+          <p className="text-xs text-[color:var(--sub)] text-center">{mm}:{ss < 10 ? "0" : ""}{ss} 후 만료</p>
         ) : (
           <button onClick={issue} className="w-full bg-[color:var(--accent)] text-white rounded-xl py-3 text-sm font-medium">새 코드 발급</button>
         )}

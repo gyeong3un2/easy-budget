@@ -5,7 +5,7 @@ import {
   addIncomeSource, updateIncomeSource, deleteIncomeSource,
   updateMyName,
 } from "../lib/api";
-import { useIncomeSources, useMyProfile } from "../hooks/useLiveData";
+import { useIncomeSources, useMyProfile, useIsOwner } from "../hooks/useLiveData";
 import { useAuth } from "../lib/auth";
 import Header from "../components/Header";
 import IncomeSourceEditSheet from "../components/IncomeSourceEditSheet";
@@ -18,6 +18,7 @@ export default function Settings() {
   const { signOut } = useAuth();
   const incomeSources = useIncomeSources();
   const me = useMyProfile();
+  const isOwner = useIsOwner();
   const [editingSrc, setEditingSrc] = useState<EditingSrc>(null);
 
   async function saveSource(name: string, amount: number, day: number) {
@@ -34,52 +35,58 @@ export default function Settings() {
     <>
       <Header title="설정" />
       <div className="p-4">
-        <div className="bg-white border border-neutral-200 rounded-xl p-4 mb-3">
-          <p className="text-[11px] text-neutral-500 mb-2">내 계정</p>
+        <div className="bg-[color:var(--card)] border border-[color:var(--line)] rounded-[18px] shadow-card p-4 mb-3 anim-enter">
+          <p className="text-[11px] text-[color:var(--sub)] mb-2">내 계정</p>
           <div className="flex items-center gap-2 mb-1.5">
-            <span className="text-[11px] text-neutral-400 w-10">이름</span>
+            <span className="text-[11px] text-[color:var(--sub)] w-10">이름</span>
             <InlineEdit key={me.id} value={me.name ?? ""} placeholder="이름"
               className="flex-1 text-sm" onSave={(v) => updateMyName(v)} />
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-[11px] text-neutral-400 w-10">이메일</span>
-            <span className="flex-1 text-sm text-neutral-500">{me.email}</span>
+            <span className="text-[11px] text-[color:var(--sub)] w-10">이메일</span>
+            <span className="flex-1 text-sm text-[color:var(--sub)]">{me.email}</span>
           </div>
         </div>
 
-        <div className="bg-white border border-neutral-200 rounded-xl overflow-hidden mb-3">
-          <div className="flex items-center justify-between px-3 py-2.5 border-b border-neutral-200">
-            <span className="text-[11px] text-neutral-500">고정 수입 (매월)</span>
-            <button className="text-xs text-[color:var(--accent)] flex items-center gap-1"
-              onClick={() => setEditingSrc({ name: "", amount: 0, day: 25 })}>
-              <i className="ti ti-plus text-sm" aria-hidden="true" /> 추가
-            </button>
+        <div className="bg-[color:var(--card)] border border-[color:var(--line)] rounded-[18px] overflow-hidden shadow-card mb-3 anim-enter" style={{ animationDelay: "60ms" }}>
+          <div className="flex items-center justify-between px-3.5 py-3 border-b border-[color:var(--line)]">
+            <span className="text-[11px] text-[color:var(--sub)]">고정 수입 (매월)</span>
+            {isOwner && (
+              <button className="text-xs text-[color:var(--accent)] flex items-center gap-1"
+                onClick={() => setEditingSrc({ name: "", amount: 0, day: 25 })}>
+                <i className="ti ti-plus text-sm" aria-hidden="true" /> 추가
+              </button>
+            )}
           </div>
-          {incomeSources.length === 0 && <p className="px-3 py-3 text-xs text-neutral-400">"추가"로 월급 등 고정 수입을 등록하세요.</p>}
+          {incomeSources.length === 0 && <p className="px-3 py-3 text-xs text-[color:var(--sub)]">"추가"로 월급 등 고정 수입을 등록하세요.</p>}
           {incomeSources.map((s) => (
-            <div key={s.id} className="flex items-center gap-2 px-3 py-2.5 text-sm border-b border-neutral-100 last:border-0">
+            <div key={s.id} className="flex items-center gap-2 px-3 py-2.5 text-sm border-b border-[color:var(--line)] last:border-0">
               <div className="flex-1 min-w-0">
                 <p className="truncate">{s.name}</p>
-                <p className="text-[11px] text-neutral-400">매월 {s.day}일 입금</p>
+                <p className="text-[11px] text-[color:var(--sub)]">매월 {s.day}일 입금</p>
               </div>
               <span className="text-sm font-medium">{s.amount.toLocaleString()}</span>
-              <button aria-label="수정" onClick={() => setEditingSrc({ id: s.id, name: s.name, amount: s.amount, day: s.day })}>
-                <i className="ti ti-edit text-neutral-400 text-base" aria-hidden="true" />
-              </button>
-              <button aria-label="삭제" onClick={() => deleteIncomeSource(s.id!)}>
-                <i className="ti ti-trash text-neutral-300 text-base" aria-hidden="true" />
-              </button>
+              {isOwner && (
+                <>
+                  <button aria-label="수정" onClick={() => setEditingSrc({ id: s.id, name: s.name, amount: s.amount, day: s.day })}>
+                    <i className="ti ti-edit text-[color:var(--sub)] text-base" aria-hidden="true" />
+                  </button>
+                  <button aria-label="삭제" onClick={() => deleteIncomeSource(s.id!)}>
+                    <i className="ti ti-trash text-[color:var(--faint)] text-base" aria-hidden="true" />
+                  </button>
+                </>
+              )}
             </div>
           ))}
         </div>
 
         <button onClick={() => nav("/categories")}
-          className="w-full flex items-center justify-between bg-white border border-neutral-200 rounded-xl px-4 py-3.5 text-sm mb-3">
+          className="w-full flex items-center justify-between bg-[color:var(--card)] border border-[color:var(--line)] rounded-[18px] shadow-card px-4 py-3.5 text-sm mb-3">
           <span>카테고리 · 자동분류 관리</span>
-          <i className="ti ti-chevron-right text-neutral-400" aria-hidden="true" />
+          <i className="ti ti-chevron-right text-[color:var(--sub)]" aria-hidden="true" />
         </button>
 
-        <button onClick={signOut} className="w-full flex items-center gap-2 bg-white border border-neutral-200 rounded-xl px-3 py-3 text-sm text-red-500">
+        <button onClick={signOut} className="w-full flex items-center gap-2 bg-[color:var(--card)] border border-[color:var(--line)] rounded-[18px] shadow-card px-3 py-3 text-sm text-red-500">
           <i className="ti ti-logout text-base" aria-hidden="true" /> 로그아웃
         </button>
       </div>

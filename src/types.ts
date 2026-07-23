@@ -1,4 +1,5 @@
 export type Settlement = "pending" | "paid" | "prefunded";
+export type SettleMode = "item" | "amount";
 export type CardType = "credit" | "check";
 export type TxKind = "expense" | "income";
 
@@ -86,6 +87,9 @@ export interface Card {
   cycleStartDay: number;   // 1-31 (신용)
   paymentMonthOffset: number; // 창 종료월 + N 의 결제일 (신용, 보통 1)
   bankAccount?: string;    // 결제 통장/은행 (자유 입력)
+  settleMode?: SettleMode; // 정산 방식(신용): 건별(item) 기본 / 금액(amount)
+  prepaidAmount?: number;  // 금액 정산 시 이번 회차에 통장에 넣어둔 금액
+  prepaidCycle?: string;   // prepaidAmount가 적용되는 결제 회차 키(=결제일 ISO). 회차 바뀌면 무효.
 }
 
 export interface Profile {

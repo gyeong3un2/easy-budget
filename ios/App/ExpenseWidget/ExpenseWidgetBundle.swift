@@ -12,7 +12,5 @@ import SwiftUI
 struct ExpenseWidgetBundle: WidgetBundle {
     var body: some Widget {
         ExpenseWidget()
-        ExpenseWidgetControl()
-        ExpenseWidgetLiveActivity()
     }
 }

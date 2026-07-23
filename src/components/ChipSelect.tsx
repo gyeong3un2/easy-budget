@@ -23,7 +23,7 @@ export default function ChipSelect({
           className={`text-xs rounded-full px-2.5 py-1 border flex items-center gap-1 ${
             isActive(o.id)
               ? "bg-[color:var(--bg-accent)] border-[color:var(--accent)] text-[color:var(--accent)]"
-              : "border-neutral-200 text-neutral-600"
+              : "border-[color:var(--line)] text-[color:var(--sub)]"
           }`}
         >
           {o.icon && <i className={`ti ti-${o.icon} text-sm`} aria-hidden="true" />}

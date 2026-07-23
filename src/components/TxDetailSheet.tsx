@@ -1,8 +1,9 @@
 import { useState } from "react";
 import BottomSheet from "./BottomSheet";
-import { useCategories, useCards, useMembers } from "../hooks/useLiveData";
+import { useCategories, useCards, useMembers, useMyMembership } from "../hooks/useLiveData";
 import { deleteTransaction } from "../lib/api";
 import { Transaction, Settlement } from "../types";
+import { catHex } from "../lib/categoryColor";
 import TxEditSheet from "./TxEditSheet";
 
 const SETTLE_LABEL: Record<Settlement, string> = { pending: "결제 예정", prefunded: "넣어둠", paid: "선결제" };
@@ -14,11 +15,16 @@ export default function TxDetailSheet({ tx, onClose }: { tx: Transaction; onClos
   const categories = useCategories();
   const cards = useCards();
   const members = useMembers();
+  const me = useMyMembership();
+  // 작성자 본인 또는 방장(owner)만 수정·삭제할 수 있다. 남이 작성한 건 읽기 전용.
+  const canEdit = !!me && (tx.createdBy === me.id || me.role === "owner");
 
   if (editing) return <TxEditSheet tx={tx} onClose={onClose} />;
 
   const isIncome = tx.kind === "income";
+  const catObj = categories.find((c) => c.name === tx.category);
   const iconOf = (name: string) => categories.find((c) => c.name === name)?.icon ?? "dots";
+  const hex = isIncome ? "#0ea5e9" : catHex(catObj?.color);
   const nick = (id: string) => members.find((m) => m.id === id)?.nickname ?? "(나간 멤버)";
   const cardName = cards.find((c) => c.id === tx.cardId)?.name;
   const who = (tx.participantMemberIds ?? []).map(nick).join(", ");
@@ -32,51 +38,58 @@ export default function TxDetailSheet({ tx, onClose }: { tx: Transaction; onClos
   }
 
   const Row = ({ label, children }: { label: string; children: React.ReactNode }) => (
-    <div className="flex items-start justify-between gap-3 px-3.5 py-2.5 text-sm border-b border-neutral-100 last:border-b-0">
-      <span className="text-neutral-400 shrink-0">{label}</span>
-      <span className="text-right text-neutral-800 min-w-0">{children}</span>
+    <div className="flex items-center justify-between gap-3 py-3 text-sm border-t border-[color:var(--line)] first:border-t-0">
+      <span className="text-[13px] text-[color:var(--sub)] shrink-0">{label}</span>
+      <span className="text-right font-semibold min-w-0">{children}</span>
     </div>
   );
 
   return (
     <BottomSheet onClose={onClose}>
 
-        <div className="flex items-center gap-3 mb-4">
-          <div className="w-11 h-11 rounded-xl bg-neutral-100 flex items-center justify-center shrink-0">
-            <i className={`ti ti-${isIncome ? "cash" : iconOf(tx.category)} text-2xl ${isIncome ? "text-[color:var(--accent)]" : "text-neutral-600"}`} aria-hidden="true" />
+        <div className="flex items-center gap-3 mb-1">
+          <div className="w-[52px] h-[52px] rounded-2xl flex items-center justify-center shrink-0"
+            style={{ background: `color-mix(in srgb, ${hex} 16%, transparent)`, color: hex }}>
+            <i className={`ti ti-${isIncome ? "cash" : iconOf(tx.category)} text-2xl`} aria-hidden="true" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-base font-medium truncate">{tx.description || tx.category}</p>
-            <p className={`text-[22px] font-semibold tabular-nums ${isIncome ? "text-[color:var(--accent)]" : "text-neutral-900"}`}>
-              {isIncome ? "+" : "-"}{tx.amount.toLocaleString()}<span className="text-sm text-neutral-400 ml-0.5">원</span>
-            </p>
+            <p className="text-base font-bold truncate">{tx.description || tx.category}</p>
+            <p className="text-[12px] text-[color:var(--sub)]">{isIncome ? "수입" : `지출 · ${tx.category}`}</p>
           </div>
+          <p className={`text-[20px] font-extrabold tabular-nums ${isIncome ? "text-[color:var(--good)]" : ""}`}>
+            {isIncome ? "+" : "-"}{tx.amount.toLocaleString()}<span className="text-sm text-[color:var(--sub)] ml-0.5">원</span>
+          </p>
         </div>
 
-        <div className="border border-neutral-200 rounded-xl mb-4">
+        <div className="mb-4">
+          {!isIncome && who && <Row label="함께한 사람">{who}</Row>}
           <Row label="날짜">{dateLabel}</Row>
-          {!isIncome && <Row label="분류">{tx.category}</Row>}
           {!isIncome && cardName && (
-            <Row label="카드"><span className="inline-flex items-center gap-1"><i className="ti ti-credit-card text-sm" aria-hidden="true" />{cardName}</span></Row>
+            <Row label="결제수단"><span className="inline-flex items-center gap-1"><i className="ti ti-credit-card text-sm text-[color:var(--sub)]" aria-hidden="true" />{cardName}</span></Row>
           )}
           {settlement && (
             <Row label="결제상태">
               <span className="inline-flex items-center gap-1.5"><span className={`w-2 h-2 rounded-full ${SETTLE_DOT[settlement]}`} />{SETTLE_LABEL[settlement]}</span>
             </Row>
           )}
-          {!isIncome && who && <Row label="함께한 사람">{who}</Row>}
         </div>
 
-        <div className="flex gap-2">
-          <button onClick={remove}
-            className="flex items-center justify-center gap-1.5 px-4 rounded-xl py-3 text-sm font-medium text-red-500 bg-red-50">
-            <i className="ti ti-trash text-lg" aria-hidden="true" /> 삭제
-          </button>
-          <button onClick={() => setEditing(true)}
-            className="flex-1 flex items-center justify-center gap-1.5 bg-[color:var(--accent)] text-white rounded-xl py-3 text-sm font-medium">
-            <i className="ti ti-edit text-lg" aria-hidden="true" /> 수정
-          </button>
-        </div>
+        {canEdit ? (
+          <div className="flex gap-2">
+            <button onClick={remove}
+              className="flex items-center justify-center gap-1.5 px-4 rounded-xl py-3 text-sm font-medium text-red-500 bg-red-50">
+              <i className="ti ti-trash text-lg" aria-hidden="true" /> 삭제
+            </button>
+            <button onClick={() => setEditing(true)}
+              className="flex-1 flex items-center justify-center gap-1.5 bg-[color:var(--accent)] text-white rounded-xl py-3 text-sm font-medium">
+              <i className="ti ti-edit text-lg" aria-hidden="true" /> 수정
+            </button>
+          </div>
+        ) : (
+          <p className="flex items-center justify-center gap-1.5 text-xs text-[color:var(--sub)] py-2">
+            <i className="ti ti-lock text-sm" aria-hidden="true" /> 작성자와 방장만 수정·삭제할 수 있어요
+          </p>
+        )}
     </BottomSheet>
   );
 }
