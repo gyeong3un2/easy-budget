@@ -19,7 +19,6 @@ import Categories from "./screens/Categories";
 import CategorySummary from "./screens/CategorySummary";
 import CategoryMonth from "./screens/CategoryMonth";
 import Subscriptions from "./screens/Subscriptions";
-import Installments from "./screens/Installments";
 import LedgerManage from "./screens/LedgerManage";
 
 export default function App() {
@@ -50,7 +49,6 @@ export default function App() {
         <Route path="/category-summary" element={<CategorySummary />} />
         <Route path="/category-month" element={<CategoryMonth />} />
         <Route path="/subscriptions" element={<Subscriptions />} />
-        <Route path="/installments" element={<Installments />} />
       </Routes>
       </PullToRefresh>
       <BottomNav onAdd={() => setSheetOpen(true)} />

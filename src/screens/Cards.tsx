@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 import { useCards, useTransactions, useIsOwner } from "../hooks/useLiveData";
 import { updateTransaction, addCard, updateCard, deleteCard, getCurrentLedgerId } from "../lib/api";
 import { cardBill } from "../lib/billing";
-import { catHex } from "../lib/categoryColor";
 import { Card, Settlement, Transaction } from "../types";
 import Header from "../components/Header";
 import TxDetailSheet from "../components/TxDetailSheet";
@@ -149,72 +148,80 @@ function CardItem({ card: c, txs, today, onDetail, canEdit }: { card: Card; txs:
   }
 
   return (
-    <div className="bg-[color:var(--card)] border border-[color:var(--line)] rounded-[18px] shadow-card p-4 mb-3">
-      <div className="flex items-start gap-2.5 mb-3">
-        <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ background: `color-mix(in srgb, ${hex} 16%, transparent)`, color: hex }}>
-          <i className="ti ti-credit-card text-lg" aria-hidden="true" />
-        </div>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-1.5">
-            <span className="text-sm font-medium truncate">{c.name}</span>
-            {c.isDefault && (
-              <span className="flex items-center gap-0.5 text-[10px] text-[color:var(--accent)] bg-[color:var(--bg-accent)] rounded-full px-1.5 py-0.5 shrink-0">
-                <i className="ti ti-star-filled text-[10px]" aria-hidden="true" /> 기본
-              </span>
+    <div className="rounded-[18px] shadow-card mb-3 overflow-hidden border border-[color:var(--line)]">
+      {/* 그라데이션 배너 */}
+      <div className="p-4 text-white" style={{ background: grad }}>
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <span className="text-[15px] font-bold truncate">{c.name}</span>
+              {c.isDefault && (
+                <span className="flex items-center gap-0.5 text-[10px] bg-white/25 rounded-full px-1.5 py-0.5 shrink-0">
+                  <i className="ti ti-star-filled text-[10px]" aria-hidden="true" /> 기본
+                </span>
+              )}
+            </div>
+            <p className="text-[11px] text-white/80 mt-0.5 truncate">{[c.bankAccount, c.type === "credit" ? "신용" : "체크"].filter(Boolean).join(" · ")}</p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <i className="ti ti-credit-card text-lg text-white/70" aria-hidden="true" />
+            {canEdit && (
+              <div className="relative">
+                <button aria-label="더보기" onClick={() => setMenuOpen((v) => !v)}>
+                  <i className="ti ti-dots-vertical text-lg text-white/90" aria-hidden="true" />
+                </button>
+                {menuOpen && (
+                  <>
+                    <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
+                    <div className="absolute right-0 top-full mt-1 z-20 bg-[color:var(--card)] border border-[color:var(--line)] rounded-lg shadow-lg py-1 w-28">
+                      <button onClick={() => { setEditing(true); setMenuOpen(false); }}
+                        className="w-full flex items-center gap-2 px-3 py-2 text-xs text-[color:var(--ink)]">
+                        <i className="ti ti-edit text-sm" aria-hidden="true" /> 수정
+                      </button>
+                      <button onClick={() => { setMenuOpen(false); if (confirm(`'${c.name}' 카드를 삭제할까요?`)) deleteCard(c.id!); }}
+                        className="w-full flex items-center gap-2 px-3 py-2 text-xs text-red-500">
+                        <i className="ti ti-trash text-sm" aria-hidden="true" /> 삭제
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
             )}
           </div>
-          <p className="text-xs text-[color:var(--sub)] mt-0.5 truncate">
-            {[c.bankAccount, c.type === "credit" ? "신용" : "체크"].filter(Boolean).join(" · ")}
-          </p>
         </div>
-        {canEdit && (
-          <div className="relative shrink-0">
-            <button aria-label="더보기" onClick={() => setMenuOpen((v) => !v)}>
-              <i className="ti ti-dots-vertical text-[color:var(--sub)] text-lg" aria-hidden="true" />
-            </button>
-            {menuOpen && (
-              <>
-                <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
-                <div className="absolute right-0 top-full mt-1 z-20 bg-[color:var(--card)] border border-[color:var(--line)] rounded-lg shadow-lg py-1 w-28">
-                  <button onClick={() => { setEditing(true); setMenuOpen(false); }}
-                    className="w-full flex items-center gap-2 px-3 py-2 text-xs text-[color:var(--ink)] hover:bg-[color:var(--chip)]">
-                    <i className="ti ti-edit text-sm" aria-hidden="true" /> 수정
-                  </button>
-                  <button onClick={() => { setMenuOpen(false); if (confirm(`'${c.name}' 카드를 삭제할까요?`)) deleteCard(c.id!); }}
-                    className="w-full flex items-center gap-2 px-3 py-2 text-xs text-red-500 hover:bg-[color:var(--chip)]">
-                    <i className="ti ti-trash text-sm" aria-hidden="true" /> 삭제
-                  </button>
-                </div>
-              </>
-            )}
+
+        {c.type === "credit" ? (
+          <div className="mt-5">
+            <p className="text-[11px] text-white/80">다음 결제 {md(bill.nextPaymentDate)} · 이번 달 {bill.monthlyUsage.toLocaleString()}</p>
+            <p className="text-[26px] font-extrabold tabular-nums leading-tight mt-0.5">{bill.billAmount.toLocaleString()}<span className="text-sm text-white/80 ml-0.5">원</span></p>
+          </div>
+        ) : (
+          <div className="mt-5 flex items-baseline justify-between">
+            <span className="text-[11px] text-white/80">이번 달 사용액</span>
+            <span className="text-[22px] font-extrabold tabular-nums">{bill.monthlyUsage.toLocaleString()}<span className="text-sm text-white/80 ml-0.5">원</span></span>
           </div>
         )}
       </div>
 
-      {c.type === "credit" ? (
-        <>
-          <div className="flex items-baseline justify-between mb-0.5">
-            <span className="text-xs text-[color:var(--sub)]">다음 결제 · {md(bill.nextPaymentDate)}</span>
-            <span className="text-[11px] text-[color:var(--sub)]">이번 달 {bill.monthlyUsage.toLocaleString()}</span>
-          </div>
-          <p className="text-2xl font-medium tracking-tight tabular-nums mb-2.5">
-            {bill.billAmount.toLocaleString()}<span className="text-sm text-[color:var(--sub)] ml-0.5">원</span>
-          </p>
-
+      {/* 기능부 (신용카드 전용): 통장 상태·정산 */}
+      {c.type === "credit" && (
+        <div className="bg-[color:var(--card)] p-4">
           {bill.needToDeposit > 0 ? (
-            <div className="flex items-center justify-between bg-[color:var(--bg-accent)] rounded-lg px-3 py-2 mb-2.5">
+            <div className="flex items-center justify-between bg-[color:var(--bg-accent)] rounded-xl px-3 py-2.5">
               <span className="text-xs text-[color:var(--accent)]">통장에 더 넣을 돈</span>
-              <span className="text-sm font-medium text-[color:var(--accent)] tabular-nums">{bill.needToDeposit.toLocaleString()}</span>
+              <span className="text-sm font-bold text-[color:var(--accent)] tabular-nums">{bill.needToDeposit.toLocaleString()}</span>
             </div>
           ) : bill.billAmount > 0 ? (
-            <div className="flex items-center gap-1.5 bg-green-50 rounded-lg px-3 py-2 mb-2.5 text-xs text-green-600">
+            <div className="flex items-center gap-1.5 bg-green-50 rounded-xl px-3 py-2.5 text-xs text-green-600">
               <i className="ti ti-check text-sm" aria-hidden="true" /> 통장 준비 완료
             </div>
-          ) : null}
+          ) : (
+            <p className="text-xs text-[color:var(--faint)] text-center py-1">이번 달 청구 없음</p>
+          )}
 
           {amountMode ? (
             bill.billAmount > 0 && (
-              <div className="flex items-center justify-between gap-2 border-t border-[color:var(--line)] pt-2.5 mt-0.5">
+              <div className="flex items-center justify-between gap-2 mt-3">
                 <span className="text-[11px] text-[color:var(--sub)] shrink-0">통장에 넣어둔 금액</span>
                 <div className="flex items-center gap-1">
                   <input inputMode="numeric" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
@@ -233,7 +240,7 @@ function CardItem({ card: c, txs, today, onDetail, canEdit }: { card: Card; txs:
           ) : bill.items.length > 0 && (
             <>
               <button onClick={() => setExpanded((v) => !v)} aria-expanded={expanded}
-                className="w-full flex items-center justify-center gap-1 text-[11px] text-[color:var(--sub)] py-1">
+                className="w-full flex items-center justify-center gap-1 text-[11px] text-[color:var(--sub)] py-1 mt-1">
                 <i className="ti ti-chevron-down text-sm transition-transform duration-300 ease-out" style={{ transform: expanded ? "rotate(180deg)" : "none" }} aria-hidden="true" /> 건별 조정 ({bill.items.length}건)
               </button>
               <div className="grid transition-[grid-template-rows] duration-300 ease-out" style={{ gridTemplateRows: expanded ? "1fr" : "0fr" }}>
@@ -256,11 +263,6 @@ function CardItem({ card: c, txs, today, onDetail, canEdit }: { card: Card; txs:
               </div>
             </>
           )}
-        </>
-      ) : (
-        <div className="flex items-baseline justify-between">
-          <span className="text-xs text-[color:var(--sub)]">이번 달 사용액</span>
-          <span className="text-lg font-medium tabular-nums">{bill.monthlyUsage.toLocaleString()}<span className="text-sm text-[color:var(--sub)] ml-0.5">원</span></span>
         </div>
       )}
     </div>
