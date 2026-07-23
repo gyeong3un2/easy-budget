@@ -18,19 +18,25 @@ describe("normalizeSharedText", () => {
 });
 
 describe("parseIntent", () => {
-  test("add 액션은 빈 문자열(빈 지출 시트)", () => {
-    expect(parseIntent("simplebudget://add")).toBe("");
+  test("add 액션(장부 없음)", () => {
+    expect(parseIntent("simplebudget://add")).toEqual({ text: "", ledgerId: null });
   });
 
-  test("add에 title이 딸려오면 그 텍스트", () => {
-    expect(parseIntent("simplebudget://add?title=%EC%BB%A4%ED%94%BC")).toBe("커피");
+  test("add + ledger", () => {
+    expect(parseIntent("simplebudget://add?ledger=abc123")).toEqual({ text: "", ledgerId: "abc123" });
   });
 
-  test("공유(title 쿼리)는 파싱된 텍스트", () => {
-    expect(parseIntent("simplebudget://?title=%ED%83%9D%EC%8B%9C%208%EC%B2%9C")).toBe("택시 8천");
+  test("add + ledger + title(프리필)", () => {
+    expect(parseIntent("simplebudget://add?ledger=abc&title=%EC%BB%A4%ED%94%BC"))
+      .toEqual({ text: "커피", ledgerId: "abc" });
   });
 
-  test("공유인데 텍스트가 없으면 null", () => {
+  test("공유(title)는 현재 장부(ledgerId null)", () => {
+    expect(parseIntent("simplebudget://?title=%ED%83%9D%EC%8B%9C%208%EC%B2%9C"))
+      .toEqual({ text: "택시 8천", ledgerId: null });
+  });
+
+  test("공유인데 텍스트 없으면 null", () => {
     expect(parseIntent("simplebudget://?type=text%2Fplain")).toBeNull();
   });
 

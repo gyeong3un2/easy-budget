@@ -23,19 +23,35 @@ function queryText(rawUrl: string): string {
   return normalizeSharedText(decode(map["title"] || map["url"] || ""));
 }
 
+// URL 쿼리에서 특정 파라미터 값을 꺼낸다(디코드). 없으면 null.
+function queryParam(rawUrl: string, name: string): string | null {
+  const qIndex = rawUrl.indexOf("?");
+  if (qIndex < 0) return null;
+  for (const pair of rawUrl.slice(qIndex + 1).split("&")) {
+    const eq = pair.indexOf("=");
+    if (eq < 0) continue;
+    if (pair.slice(0, eq) === name) return decode(pair.slice(eq + 1)) || null;
+  }
+  return null;
+}
+
+export interface AddIntent {
+  text: string;            // 프리필 텍스트("" = 빈 시트)
+  ledgerId: string | null; // 대상 장부(null = 현재 장부)
+}
+
 // 딥링크 URL을 시트 열기 의도로 변환한다.
-// - simplebudget://add        → "" (빈 지출 시트)
-// - simplebudget://add?title= → 그 텍스트로 프리필
-// - simplebudget://?title=... → 공유 텍스트(없으면 null)
-// - 그 외/빈 값               → null (무동작)
-export function parseIntent(rawUrl: string | null | undefined): string | null {
+// - simplebudget://add[?ledger=<id>][&title=..] → { text, ledgerId }
+// - simplebudget://?title=...                   → { text, ledgerId: null }(공유)
+// - 그 외/빈 값                                  → null(무동작)
+export function parseIntent(rawUrl: string | null | undefined): AddIntent | null {
   if (!rawUrl) return null;
   if (rawUrl.startsWith("simplebudget://add")) {
-    return queryText(rawUrl); // 쿼리 없으면 ""
+    return { text: queryText(rawUrl), ledgerId: queryParam(rawUrl, "ledger") };
   }
   if (rawUrl.includes("?")) {
     const t = queryText(rawUrl);
-    return t !== "" ? t : null;
+    return t !== "" ? { text: t, ledgerId: null } : null;
   }
   return null;
 }
