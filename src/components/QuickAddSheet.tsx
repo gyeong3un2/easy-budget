@@ -3,7 +3,7 @@ import BottomSheet from "./BottomSheet";
 import { parseExpense } from "../lib/parser";
 import { categorize } from "../lib/categorizer";
 import { addTransaction, getRules, getCurrentLedgerId, getDefaultCard, registerInstallment } from "../lib/api";
-import { useCategories } from "../hooks/useLiveData";
+import { useCategories, useLedgers } from "../hooks/useLiveData";
 import { useTxFormMeta } from "../hooks/useTxFormMeta";
 import { CategoryRule, TxKind } from "../types";
 import ChipSelect from "./ChipSelect";
@@ -11,11 +11,13 @@ import SlideToggle from "./SlideToggle";
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-export default function QuickAddSheet({ onClose, initialDate, initialText }: { onClose: () => void; initialDate?: string; initialText?: string }) {
+export default function QuickAddSheet({ onClose, initialDate, initialText, initialLedgerId }: { onClose: () => void; initialDate?: string; initialText?: string; initialLedgerId?: string }) {
   const categories = useCategories();
+  const ledgers = useLedgers();
   const { cards, members, myMemberId } = useTxFormMeta();
   const [kind, setKind] = useState<TxKind>("expense");
   const [text, setText] = useState(initialText ?? "");
+  const [ledgerId, setLedgerId] = useState<string | undefined>(initialLedgerId ?? getCurrentLedgerId() ?? undefined);
   const [date, setDate] = useState(initialDate ?? today());
   const [rules, setRules] = useState<CategoryRule[]>([]);
   const [override, setOverride] = useState<string | null>(null);
@@ -26,14 +28,14 @@ export default function QuickAddSheet({ onClose, initialDate, initialText }: { o
   const [months, setMonths] = useState(3);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  useEffect(() => { inputRef.current?.focus(); }, []);
+
   useEffect(() => {
-    const lid = getCurrentLedgerId();
-    if (lid) {
-      getRules(lid).then(setRules);
-      getDefaultCard(lid).then((c) => setCardId(c?.id));
+    if (ledgerId) {
+      getRules(ledgerId).then(setRules);
+      getDefaultCard(ledgerId).then((c) => setCardId(c?.id));
     }
-    inputRef.current?.focus();
-  }, []);
+  }, [ledgerId]);
 
   // 멤버가 로드되면 '나'를 기본 참여자로 선택
   useEffect(() => {
@@ -56,7 +58,6 @@ export default function QuickAddSheet({ onClose, initialDate, initialText }: { o
 
   async function save() {
     if (parsed.amount == null || parsed.amount <= 0) return;
-    const ledgerId = getCurrentLedgerId();
     if (!ledgerId) return;
     if (!isIncome && installmentOn && months >= 2) {
       await registerInstallment({ ledgerId, name: parsed.description, total: parsed.amount, months, startDate: date, category, cardId });
@@ -81,6 +82,13 @@ export default function QuickAddSheet({ onClose, initialDate, initialText }: { o
 
   return (
     <BottomSheet onClose={onClose}>
+
+        {ledgers.length > 1 && (
+          <div className="mb-2.5">
+            <ChipSelect options={ledgers.map((l) => ({ id: l.id!, label: l.name, icon: "book" }))}
+              isActive={(id) => id === ledgerId} onPick={setLedgerId} />
+          </div>
+        )}
 
         <div className="mb-2.5">
           <SlideToggle value={kind} onChange={setKind}
