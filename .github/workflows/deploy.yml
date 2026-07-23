@@ -28,7 +28,7 @@ jobs:
         run: npm run build
         env:
           # 저장소 이름과 다르면 이 값을 /<repo>/ 로 바꾸세요.
-          BASE_PATH: /simple-budget/
+          BASE_PATH: /easy-budget/
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
       - uses: actions/upload-pages-artifact@v3
