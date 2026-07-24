@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { addCategory, updateCategory, deleteCategory, countTxByCategory, addUserRule, deleteRule, getRules } from "../lib/api";
+import { addCategory, updateCategory, deleteCategory, countTxByCategory, addUserRule, deleteRule, getRules, getIncomeKeywords, addIncomeKeyword, deleteIncomeKeyword } from "../lib/api";
 import { useCategories, useCurrentLedgerId, useIsOwner } from "../hooks/useLiveData";
 import CategoryEditSheet, { ICON_CHOICES } from "../components/CategoryEditSheet";
 import Header from "../components/Header";
 import { catHex } from "../lib/categoryColor";
-import { CategoryRule } from "../types";
+import { CategoryRule, IncomeKeyword } from "../types";
 
 type Editing = { id?: string; name: string; icon: string; color: string } | null;
 
@@ -18,10 +18,14 @@ export default function Categories() {
   const [q, setQ] = useState("");
   const [kw, setKw] = useState("");
   const [ruleCat, setRuleCat] = useState("");
+  const [incomeKws, setIncomeKws] = useState<IncomeKeyword[]>([]);
+  const [ikw, setIkw] = useState("");
   const [editing, setEditing] = useState<Editing>(null);
 
   const reloadRules = () => { if (lid) getRules(lid).then(setRules); };
   useEffect(reloadRules, [lid]);
+  const reloadKw = () => { if (lid) getIncomeKeywords(lid).then(setIncomeKws); };
+  useEffect(reloadKw, [lid]);
 
   const filteredRules = rules.filter((r) => r.keyword.includes(q) || r.category.includes(q));
 
@@ -96,6 +100,27 @@ export default function Categories() {
                 const cat = ruleCat || categories[0]?.name;
                 if (kw && cat && lid) { await addUserRule(lid, kw, cat); setKw(""); reloadRules(); }
               }}>추가</button>
+          </div>
+        )}
+      </div>
+
+      <div className="bg-[color:var(--card)] border border-[color:var(--line)] rounded-[18px] overflow-hidden shadow-card mt-4">
+        <p className="px-3 py-2.5 text-[11px] text-[color:var(--sub)] border-b border-[color:var(--line)]">수입 자동감지 키워드</p>
+        <div>
+          {incomeKws.map((k) => (
+            <div key={k.id} className="flex items-center gap-2 px-3 py-2 text-xs border-b border-[color:var(--line)] last:border-0">
+              <span className="flex-1">{k.keyword}{k.source === "user" && <span className="text-[color:var(--sub)]"> ·직접</span>}</span>
+              {isOwner && <button aria-label="키워드 삭제" onClick={async () => { await deleteIncomeKeyword(k.id!); reloadKw(); }}><i className="ti ti-x text-[color:var(--faint)] text-sm" aria-hidden="true" /></button>}
+            </div>
+          ))}
+          {incomeKws.length === 0 && <p className="px-3 py-3 text-xs text-[color:var(--sub)]">키워드 없음</p>}
+        </div>
+        {isOwner && (
+          <div className="flex items-center gap-2 px-3 py-2 border-t border-[color:var(--line)]">
+            <input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} value={ikw} onChange={(e) => setIkw(e.target.value)} placeholder="예: 부업, 배당"
+              className="flex-1 text-xs border border-[color:var(--line)] rounded px-2 py-1 outline-none" />
+            <button className="text-xs text-[color:var(--accent)]"
+              onClick={async () => { const v = ikw.trim(); if (v && lid) { await addIncomeKeyword(lid, v); setIkw(""); reloadKw(); } }}>추가</button>
           </div>
         )}
       </div>
