@@ -91,6 +91,13 @@ create table rules (
   source text not null
 );
 
+create table "incomeKeywords" (
+  id uuid primary key default gen_random_uuid(),
+  "ledgerId" uuid not null references ledgers(id) on delete cascade,
+  keyword text not null,
+  source text not null
+);
+
 create table transactions (
   id uuid primary key default gen_random_uuid(),
   "ledgerId" uuid not null references ledgers(id) on delete cascade,
@@ -119,6 +126,7 @@ alter table "incomeSources" enable row level security;
 alter table cards enable row level security;
 alter table categories enable row level security;
 alter table rules enable row level security;
+alter table "incomeKeywords" enable row level security;
 alter table transactions enable row level security;
 
 -- RLS 헬퍼 (정책 재귀 방지 위해 SECURITY DEFINER)
@@ -148,6 +156,7 @@ create policy "member incomeSources" on "incomeSources" for all using (is_ledger
 create policy "member cards" on cards for all using (is_ledger_member("ledgerId")) with check (is_ledger_member("ledgerId"));
 create policy "member categories" on categories for all using (is_ledger_member("ledgerId")) with check (is_ledger_member("ledgerId"));
 create policy "member rules" on rules for all using (is_ledger_member("ledgerId")) with check (is_ledger_member("ledgerId"));
+create policy "member incomeKeywords" on "incomeKeywords" for all using (is_ledger_member("ledgerId")) with check (is_ledger_member("ledgerId"));
 
 -- 거래: 조회/추가는 멤버, 수정/삭제는 (소유자 or 본인이 입력한 것)
 create policy "member tx select" on transactions for select using (is_ledger_member("ledgerId"));
