@@ -3,12 +3,13 @@ import BottomSheet from "./BottomSheet";
 import { parseExpense } from "../lib/parser";
 import { categorize } from "../lib/categorizer";
 import { detectIncome } from "../lib/incomeDetect";
-import { addTransaction, getRules, getIncomeKeywords, getCurrentLedgerId, getDefaultCard, registerInstallment } from "../lib/api";
+import { addTransaction, getRules, getIncomeKeywords, getCurrentLedgerId, getDefaultCard, registerInstallment, addCategory } from "../lib/api";
 import { useCategories, useLedgers } from "../hooks/useLiveData";
 import { useTxFormMeta } from "../hooks/useTxFormMeta";
 import { CategoryRule, IncomeKeyword, TxKind } from "../types";
 import { catHex } from "../lib/categoryColor";
 import ChipSelect from "./ChipSelect";
+import CategoryEditSheet, { ICON_CHOICES } from "./CategoryEditSheet";
 
 const today = () => new Date().toISOString().slice(0, 10);
 type Field = "cat" | "card" | "who" | null;
@@ -31,6 +32,7 @@ export default function QuickAddSheet({ onClose, initialDate, initialText, initi
   const [showDetail, setShowDetail] = useState(false);
   const [installmentOn, setInstallmentOn] = useState(false);
   const [months, setMonths] = useState(3);
+  const [catAdd, setCatAdd] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => { inputRef.current?.focus(); }, []);
@@ -102,6 +104,7 @@ export default function QuickAddSheet({ onClose, initialDate, initialText, initi
     : "text-[color:var(--up)] border-[color:var(--up)] bg-[color:color-mix(in_srgb,var(--up)_12%,transparent)]";
 
   return (
+    <>
     <BottomSheet onClose={onClose} footer={
       <>
         {/* 입력란·저장은 하단 고정: 키보드가 떠도 항상 보이고 잘리지 않는다 */}
@@ -146,9 +149,13 @@ export default function QuickAddSheet({ onClose, initialDate, initialText, initi
                     {pill("cat", <><span className="w-2.5 h-2.5 rounded-full" style={{ background: catHex(catObj?.color) }} />{category}</>)}
                   </div>
                   {open === "cat" && (
-                    <div className="pb-2.5">
+                    <div className="pb-2.5 space-y-2">
                       <ChipSelect options={categories.map((c) => ({ id: c.name, label: c.name }))}
                         isActive={(id) => id === category} onPick={(id) => { setOverride(id); setOpen(null); }} />
+                      <button onClick={() => setCatAdd(true)}
+                        className="w-full flex items-center justify-center gap-1 text-xs text-[color:var(--accent)] border border-dashed border-[color:color-mix(in_srgb,var(--accent)_55%,var(--line))] bg-[color:var(--bg-accent)] rounded-full py-1.5">
+                        <i className="ti ti-plus text-[11px]" aria-hidden="true" /> 새 카테고리
+                      </button>
                     </div>
                   )}
 
@@ -213,5 +220,15 @@ export default function QuickAddSheet({ onClose, initialDate, initialText, initi
         </>
       )}
     </BottomSheet>
+    {catAdd && (
+      <CategoryEditSheet title="카테고리 추가" initialName="" initialIcon={ICON_CHOICES[0]} initialColor="blue"
+        onClose={() => setCatAdd(false)}
+        onSave={async (name, icon, color) => {
+          if (!ledgerId) return;
+          await addCategory(ledgerId, name, icon, color);
+          setOverride(name); setOpen(null); setCatAdd(false);
+        }} />
+    )}
+    </>
   );
 }

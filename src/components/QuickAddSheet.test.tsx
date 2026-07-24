@@ -12,6 +12,7 @@ vi.mock("../hooks/useTxFormMeta", () => ({
 }));
 vi.mock("../lib/api", () => ({
   addTransaction: vi.fn(),
+  addCategory: vi.fn(),
   getRules: vi.fn().mockResolvedValue([]),
   getIncomeKeywords: vi.fn().mockResolvedValue([{ keyword: "월급", source: "default" }]),
   getCurrentLedgerId: () => "L1",
