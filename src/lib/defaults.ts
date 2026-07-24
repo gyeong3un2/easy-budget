@@ -1,4 +1,4 @@
-import { Category, CategoryRule } from "../types";
+import { Category, CategoryRule, IncomeKeyword } from "../types";
 
 export const DEFAULT_CATEGORIES: Category[] = [
   { name: "식비", icon: "tools-kitchen-2", color: "red" },
@@ -23,5 +23,9 @@ export const DEFAULT_RULES: Omit<CategoryRule, "id">[] = [
   { keyword: "지하철", category: "교통", source: "default" },
   { keyword: "버스", category: "교통", source: "default" },
 ];
+
+export const DEFAULT_INCOME_KEYWORDS: Omit<IncomeKeyword, "id">[] = [
+  "급여", "월급", "상여", "보너스", "용돈", "이자", "환급", "정산", "입금",
+].map((keyword) => ({ keyword, source: "default" as const }));
 
 export const DEFAULT_LEDGER_NAME = "기본 가계부";

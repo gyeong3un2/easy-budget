@@ -30,6 +30,13 @@ export interface CategoryRule {
   source: "default" | "user";
 }
 
+export interface IncomeKeyword {
+  id?: string;
+  ledgerId?: string;
+  keyword: string;
+  source: "default" | "user";
+}
+
 export interface Category {
   id?: string;
   ledgerId?: string;
