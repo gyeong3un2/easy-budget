@@ -82,7 +82,7 @@ export default function Settings() {
 
         <button onClick={() => nav("/categories")}
           className="w-full flex items-center justify-between bg-[color:var(--card)] border border-[color:var(--line)] rounded-[18px] shadow-card px-4 py-3.5 text-sm mb-3">
-          <span>카테고리 · 자동분류 관리</span>
+          <span>분류 · 자동 인식 관리</span>
           <i className="ti ti-chevron-right text-[color:var(--sub)]" aria-hidden="true" />
         </button>
 
