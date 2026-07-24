@@ -25,7 +25,7 @@ export const DEFAULT_RULES: Omit<CategoryRule, "id">[] = [
 ];
 
 export const DEFAULT_INCOME_KEYWORDS: Omit<IncomeKeyword, "id">[] = [
-  "급여", "월급", "상여", "보너스", "용돈", "이자", "환급", "정산", "입금",
+  "월급", "용돈", "입금",
 ].map((keyword) => ({ keyword, source: "default" as const }));
 
 export const DEFAULT_LEDGER_NAME = "기본 가계부";

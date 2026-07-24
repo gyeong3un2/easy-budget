@@ -15,4 +15,4 @@ create policy "member incomeKeywords" on "incomeKeywords"
 insert into "incomeKeywords" ("ledgerId", keyword, source)
 select l.id, k.kw, 'default'
 from ledgers l
-cross join (values ('급여'),('월급'),('상여'),('보너스'),('용돈'),('이자'),('환급'),('정산'),('입금')) as k(kw);
+cross join (values ('월급'),('용돈'),('입금')) as k(kw);
