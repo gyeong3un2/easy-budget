@@ -1,14 +1,96 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { addCategory, updateCategory, deleteCategory, countTxByCategory, addUserRule, deleteRule, getRules, getIncomeKeywords, addIncomeKeyword, deleteIncomeKeyword } from "../lib/api";
+import { addCategory, updateCategory, deleteCategory, countTxByCategory, addUserRule, deleteRule, getRules, getIncomeKeywords, addIncomeKeyword, deleteIncomeKeyword, setCategoryOrder } from "../lib/api";
 import { useCategories, useCurrentLedgerId, useIsOwner } from "../hooks/useLiveData";
 import CategoryEditSheet, { ICON_CHOICES } from "../components/CategoryEditSheet";
 import Header from "../components/Header";
 import SlideToggle from "../components/SlideToggle";
 import { catHex } from "../lib/categoryColor";
-import { CategoryRule, IncomeKeyword, TxKind } from "../types";
+import { Category, CategoryRule, IncomeKeyword, TxKind } from "../types";
+import { DndContext, closestCenter, PointerSensor, useSensor, useSensors, DragEndEvent } from "@dnd-kit/core";
+import { SortableContext, verticalListSortingStrategy, useSortable, arrayMove } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 
 type Editing = { id?: string; name: string; icon: string; color: string } | null;
+
+function CatRow({ c, kws, open, isOwner, menuOpen, adding, newKw, setNewKw,
+  onToggle, onMenu, onEdit, onDelete, onStartAdd, onAddWord, onDeleteRule }: {
+  c: Category; kws: CategoryRule[]; open: boolean; isOwner: boolean; menuOpen: boolean; adding: boolean;
+  newKw: string; setNewKw: (v: string) => void;
+  onToggle: () => void; onMenu: () => void; onEdit: () => void; onDelete: () => void;
+  onStartAdd: () => void; onAddWord: () => void; onDeleteRule: (id: string) => void;
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: c.id! });
+  const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.9 : 1 };
+  const hex = catHex(c.color);
+  return (
+    <div ref={setNodeRef} style={style}
+      className={`relative border-b border-[color:var(--line)] last:border-0 bg-[color:var(--card)] ${menuOpen ? "z-20" : ""} ${open ? "bg-[color:color-mix(in_srgb,var(--accent)_3%,var(--card))]" : ""}`}>
+      <div className="flex items-center gap-1 pl-1.5 pr-2.5 py-1">
+        <button aria-label="순서 변경" className="p-1 text-[color:var(--faint)] touch-none cursor-grab active:cursor-grabbing" {...attributes} {...listeners}>
+          <i className="ti ti-grip-vertical text-base" aria-hidden="true" />
+        </button>
+        <button onClick={onToggle} className="flex-1 min-w-0 flex items-center gap-3 py-1.5 text-sm text-left">
+          <span className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ background: `color-mix(in srgb, ${hex} 16%, transparent)`, color: hex }}>
+            <i className={`ti ti-${c.icon} text-lg`} aria-hidden="true" />
+          </span>
+          <span className="flex-1 font-medium truncate">{c.name}</span>
+          {kws.length > 0 && <span className="text-[11px] text-[color:var(--faint)] shrink-0">단어 {kws.length}</span>}
+          <i className={`ti ti-chevron-${open ? "up" : "down"} text-sm text-[color:var(--faint)] shrink-0`} aria-hidden="true" />
+        </button>
+        {isOwner && (
+          <button aria-label="더보기" className="p-1.5 text-[color:var(--sub)]" onClick={onMenu}>
+            <i className="ti ti-dots-vertical text-base" aria-hidden="true" />
+          </button>
+        )}
+      </div>
+
+      {menuOpen && (
+        <div className="absolute right-2.5 top-12 z-30 bg-[color:var(--card)] border border-[color:var(--line)] rounded-xl shadow-card py-1 min-w-[120px]">
+          <button className="w-full flex items-center gap-2 px-3 py-2 text-xs text-left" onClick={onEdit}>
+            <i className="ti ti-edit text-sm text-[color:var(--sub)]" aria-hidden="true" /> 수정
+          </button>
+          {c.name !== "기타" && (
+            <button className="w-full flex items-center gap-2 px-3 py-2 text-xs text-left text-[color:var(--up)]" onClick={onDelete}>
+              <i className="ti ti-trash text-sm" aria-hidden="true" /> 삭제
+            </button>
+          )}
+        </div>
+      )}
+
+      {open && (
+        <div className="pl-[52px] pr-3.5 pb-3 anim-pop">
+          <div className="flex flex-wrap gap-1.5 items-center">
+            {kws.map((r) => (
+              <span key={r.id} className="inline-flex items-center gap-1.5 text-xs bg-[color:var(--chip)] border border-[color:var(--line)] rounded-full pl-3 pr-2 py-1">
+                {r.keyword}
+                {isOwner && <button aria-label="단어 삭제" onClick={() => onDeleteRule(r.id!)}><i className="ti ti-x text-[color:var(--faint)] text-[11px]" aria-hidden="true" /></button>}
+              </span>
+            ))}
+            {kws.length === 0 && !adding && <span className="text-[11px] text-[color:var(--faint)]">감지 단어 없음</span>}
+
+            {isOwner && (adding ? (
+              <span className="inline-flex items-center gap-1 rounded-full border border-[color:var(--accent)] bg-[color:var(--card)] pl-3 pr-1 py-0.5">
+                <input autoFocus autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
+                  value={newKw} onChange={(e) => setNewKw(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") onAddWord(); }}
+                  placeholder="예: 김밥" className="w-20 text-xs outline-none bg-transparent" />
+                <button aria-label="단어 추가" onClick={onAddWord} className="w-5 h-5 rounded-full bg-[color:var(--accent)] text-white flex items-center justify-center">
+                  <i className="ti ti-check text-[11px]" aria-hidden="true" />
+                </button>
+              </span>
+            ) : (
+              <button onClick={onStartAdd}
+                className="inline-flex items-center gap-1 text-xs text-[color:var(--accent)] border border-dashed border-[color:color-mix(in_srgb,var(--accent)_55%,var(--line))] bg-[color:var(--bg-accent)] rounded-full px-3 py-1">
+                <i className="ti ti-plus text-[11px]" aria-hidden="true" /> 단어
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function Categories() {
   const nav = useNavigate();
@@ -18,7 +100,9 @@ export default function Categories() {
   const [side, setSide] = useState<TxKind>("expense");
   const [rules, setRules] = useState<CategoryRule[]>([]);
   const [openCat, setOpenCat] = useState<string | null>(null); // 감지 단어를 펼친 카테고리 (단일 열림)
-  const [newKw, setNewKw] = useState("");                       // 펼친 카테고리에 추가할 단어
+  const [addingCat, setAddingCat] = useState<string | null>(null); // 단어 입력 중인 카테고리
+  const [newKw, setNewKw] = useState("");
+  const [menuFor, setMenuFor] = useState<string | null>(null);  // ⋮ 메뉴가 열린 카테고리
   const [incomeKws, setIncomeKws] = useState<IncomeKeyword[]>([]);
   const [ikw, setIkw] = useState("");
   const [editing, setEditing] = useState<Editing>(null);
@@ -28,16 +112,28 @@ export default function Categories() {
   const reloadKw = () => { if (lid) getIncomeKeywords(lid).then(setIncomeKws); };
   useEffect(reloadKw, [lid]);
 
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
   const rulesFor = (name: string) => rules.filter((r) => r.category === name);
-  const toggleCat = (name: string) => { setOpenCat((c) => (c === name ? null : name)); setNewKw(""); };
 
+  const toggleCat = (name: string) => {
+    setOpenCat((c) => (c === name ? null : name));
+    setAddingCat(null); setNewKw(""); setMenuFor(null);
+  };
+  const startAdd = (name: string) => { setAddingCat(name); setNewKw(""); };
   async function addWord(catName: string) {
     const v = newKw.trim();
     if (!v || !lid) return;
     await addUserRule(lid, v, catName);
-    setNewKw("");
-    reloadRules();
+    setNewKw(""); reloadRules(); // 연속 입력을 위해 입력 상태 유지
   }
+  const onDragEnd = (e: DragEndEvent) => {
+    const { active, over } = e;
+    if (!over || active.id === over.id || !lid) return;
+    const ids = categories.map((c) => c.id!);
+    const next = arrayMove(ids, ids.indexOf(active.id as string), ids.indexOf(over.id as string));
+    setCategoryOrder(lid, next);
+    window.dispatchEvent(new Event("categoryorder"));
+  };
 
   async function remove(id: string, name: string) {
     if (name === "기타" || !lid) return;
@@ -57,7 +153,6 @@ export default function Categories() {
     <>
       <Header title="분류 · 자동 인식" onBack={() => nav(-1)} />
       <div className="p-4">
-        {/* 지출/수입 축: 화면 전체를 이 기준으로 가른다 (빠른 추가 칩과 동일 은유) */}
         <SlideToggle value={side} onChange={setSide} textClass="text-[13px]" className="mb-4"
           options={[
             { key: "expense", label: "지출", activeText: "text-[color:var(--up)]" },
@@ -66,7 +161,7 @@ export default function Categories() {
 
         {side === "expense" ? (
           <div className="anim-pop">
-            {/* 카테고리 + 감지 단어: 규칙(키워드→카테고리)을 카테고리에 묶어 보여준다 */}
+            {menuFor && <div className="fixed inset-0 z-10" onClick={() => setMenuFor(null)} aria-hidden="true" />}
             <div className={cardCls}>
               <div className="flex items-center justify-between px-3 py-2.5 border-b border-[color:var(--line)]">
                 <span className="text-[11px] text-[color:var(--sub)]">카테고리 · 감지 단어</span>
@@ -78,61 +173,28 @@ export default function Categories() {
                 )}
               </div>
 
-              {categories.map((c) => {
-                const hex = catHex(c.color);
-                const kws = rulesFor(c.name);
-                const open = openCat === c.name;
-                return (
-                  <div key={c.id} className={`border-b border-[color:var(--line)] last:border-0 ${open ? "bg-[color:color-mix(in_srgb,var(--accent)_3%,transparent)]" : ""}`}>
-                    <button onClick={() => toggleCat(c.name)} className="w-full flex items-center gap-3 px-3.5 py-2.5 text-sm text-left">
-                      <span className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ background: `color-mix(in srgb, ${hex} 16%, transparent)`, color: hex }}>
-                        <i className={`ti ti-${c.icon} text-lg`} aria-hidden="true" />
-                      </span>
-                      <span className="flex-1 font-medium">{c.name}</span>
-                      {kws.length > 0 && <span className="text-[11px] text-[color:var(--faint)]">단어 {kws.length}</span>}
-                      <i className={`ti ti-chevron-${open ? "up" : "down"} text-sm text-[color:var(--faint)]`} aria-hidden="true" />
-                    </button>
-
-                    {open && (
-                      <div className="pl-[52px] pr-3.5 pb-3 anim-pop space-y-2.5">
-                        <div className="flex flex-wrap gap-1.5 items-center">
-                          {kws.map((r) => (
-                            <span key={r.id} className="inline-flex items-center gap-1.5 text-xs bg-[color:var(--card)] border border-[color:var(--line)] rounded-full pl-3 pr-2 py-1">
-                              {r.keyword}
-                              {isOwner && <button aria-label="단어 삭제" onClick={async () => { await deleteRule(r.id!); reloadRules(); }}><i className="ti ti-x text-[color:var(--faint)] text-[11px]" aria-hidden="true" /></button>}
-                            </span>
-                          ))}
-                          {kws.length === 0 && <span className="text-[11px] text-[color:var(--faint)]">감지 단어 없음</span>}
-                        </div>
-
-                        {isOwner && (
-                          <div className="flex items-center gap-2">
-                            <input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} value={newKw} onChange={(e) => setNewKw(e.target.value)}
-                              onKeyDown={(e) => { if (e.key === "Enter") addWord(c.name); }}
-                              placeholder="단어 추가 (예: 김밥)" className={`flex-1 ${fieldCls}`} />
-                            <button disabled={!newKw.trim()} className={`px-4 py-2 shrink-0 ${addBtnCls}`} onClick={() => addWord(c.name)}>추가</button>
-                          </div>
-                        )}
-
-                        {isOwner && (
-                          <div className="flex justify-end gap-3 pt-0.5 text-[11px]">
-                            <button className="text-[color:var(--sub)]" onClick={() => setEditing({ id: c.id, name: c.name, icon: c.icon, color: c.color })}>카테고리 수정</button>
-                            {c.name !== "기타" && <button className="text-[color:var(--up)]" onClick={() => remove(c.id!, c.name)}>삭제</button>}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+              <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+                <SortableContext items={categories.map((c) => c.id!)} strategy={verticalListSortingStrategy}>
+                  {categories.map((c) => (
+                    <CatRow key={c.id} c={c} kws={rulesFor(c.name)} open={openCat === c.name} isOwner={isOwner}
+                      menuOpen={menuFor === c.name} adding={addingCat === c.name} newKw={newKw} setNewKw={setNewKw}
+                      onToggle={() => toggleCat(c.name)}
+                      onMenu={() => setMenuFor((m) => (m === c.name ? null : c.name))}
+                      onEdit={() => { setMenuFor(null); setEditing({ id: c.id, name: c.name, icon: c.icon, color: c.color }); }}
+                      onDelete={() => { setMenuFor(null); remove(c.id!, c.name); }}
+                      onStartAdd={() => startAdd(c.name)}
+                      onAddWord={() => addWord(c.name)}
+                      onDeleteRule={async (id) => { await deleteRule(id); reloadRules(); }} />
+                  ))}
+                </SortableContext>
+              </DndContext>
             </div>
             <p className="px-1 text-[11px] text-[color:var(--sub)] leading-relaxed">
-              카테고리를 열고 감지 단어를 넣으면, 빠른 추가에서 그 단어가 이 카테고리로 자동 분류돼요.
+              카테고리를 열고 감지 단어를 넣으면, 빠른 추가에서 그 단어가 이 카테고리로 자동 분류돼요. 왼쪽 손잡이를 끌어 순서를 바꿀 수 있어요.
             </p>
           </div>
         ) : (
           <div className="anim-pop">
-            {/* 수입 감지 키워드 */}
             <div className={cardCls}>
               <p className={capCls}>수입 감지 키워드</p>
               <p className="px-3 py-2 text-[11px] text-[color:var(--sub)] border-b border-[color:var(--line)]">

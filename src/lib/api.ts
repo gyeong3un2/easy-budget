@@ -13,6 +13,9 @@ export function setDefaultLedgerId(id: string) { localStorage.setItem(DEF_KEY, i
 export function clearDefaultLedgerId() { localStorage.removeItem(DEF_KEY); }
 export function getLedgerOrder(): string[] { try { return JSON.parse(localStorage.getItem(ORDER_KEY) ?? "[]"); } catch { return []; } }
 export function setLedgerOrder(ids: string[]) { localStorage.setItem(ORDER_KEY, JSON.stringify(ids)); }
+// 카테고리 표시 순서: 가계부별 로컬 저장(기기 단위 표시 취향). DB 변경 없이 클라이언트에서 정렬.
+export function getCategoryOrder(ledgerId: string): string[] { try { return JSON.parse(localStorage.getItem(`sb.catOrder.${ledgerId}`) ?? "[]"); } catch { return []; } }
+export function setCategoryOrder(ledgerId: string, ids: string[]) { localStorage.setItem(`sb.catOrder.${ledgerId}`, JSON.stringify(ids)); }
 
 // 데이터 변경 후 훅들이 즉시 리페치하도록 알림 (Realtime 미설정 시에도 동작)
 const touch = () => window.dispatchEvent(new Event("datachange"));

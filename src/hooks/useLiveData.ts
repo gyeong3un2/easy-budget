@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/supabase";
-import { getCurrentLedgerId, setCurrentLedger, getLedger, ensureLedger, getMyProfile, getLedgerOrder } from "../lib/api";
-import { orderLedgers } from "../lib/ledgerPrefs";
+import { getCurrentLedgerId, setCurrentLedger, getLedger, ensureLedger, getMyProfile, getLedgerOrder, getCategoryOrder } from "../lib/api";
+import { orderLedgers, orderCategories } from "../lib/ledgerPrefs";
 import { uid as randomId } from "../lib/uid";
 import { Ledger, Transaction, Card, Category, LedgerMember, JoinRequest, IncomeSource, Subscription, Installment, LedgerRole } from "../types";
 
@@ -172,7 +172,15 @@ export function useCards() {
 }
 export function useCategories() {
   const id = useCurrentLedgerId();
-  return useTable<Category>("categories", id, "name");
+  const raw = useTable<Category>("categories", id, "name");
+  const [order, setOrder] = useState<string[]>(() => (id ? getCategoryOrder(id) : []));
+  useEffect(() => {
+    setOrder(id ? getCategoryOrder(id) : []);
+    const on = () => setOrder(id ? getCategoryOrder(id) : []);
+    window.addEventListener("categoryorder", on);
+    return () => window.removeEventListener("categoryorder", on);
+  }, [id]);
+  return useMemo(() => orderCategories(raw, order), [raw, order]);
 }
 export function useMembers() {           // 계정 멤버 (ledger_members)
   const id = useCurrentLedgerId();
