@@ -1,6 +1,6 @@
 import { supabase } from "./supabase";
-import { Transaction, CategoryRule, Ledger, Card, LedgerMember, JoinRequest, Category, IncomeSource, Subscription, Installment } from "../types";
-import { DEFAULT_RULES, DEFAULT_CATEGORIES } from "./defaults";
+import { Transaction, CategoryRule, IncomeKeyword, Ledger, Card, LedgerMember, JoinRequest, Category, IncomeSource, Subscription, Installment } from "../types";
+import { DEFAULT_RULES, DEFAULT_CATEGORIES, DEFAULT_INCOME_KEYWORDS } from "./defaults";
 import { pickLedgerId } from "./ledgerPrefs";
 import { dueInstallmentSeqs, installmentChargeDate } from "./installments";
 import { chargedInMonth, subscriptionChargeDate } from "./subscriptions";
@@ -50,6 +50,7 @@ export async function createLedger(name: string): Promise<string> {
   // 기본 카테고리/규칙 시드 (가계부별)
   await supabase.from("categories").insert(DEFAULT_CATEGORIES.map((c) => ({ ...c, ledgerId: id })));
   await supabase.from("rules").insert(DEFAULT_RULES.map((r) => ({ ...r, ledgerId: id })));
+  await supabase.from("incomeKeywords").insert(DEFAULT_INCOME_KEYWORDS.map((k) => ({ ...k, ledgerId: id })));
   touch();
   return id;
 }
@@ -124,6 +125,18 @@ export async function addUserRule(ledgerId: string, keyword: string, category: s
 }
 export async function deleteRule(id: string) {
   await supabase.from("rules").delete().eq("id", id); touch();
+}
+
+// --- income keywords (per ledger) ---
+export async function getIncomeKeywords(ledgerId: string): Promise<IncomeKeyword[]> {
+  const { data } = await supabase.from("incomeKeywords").select("*").eq("ledgerId", ledgerId);
+  return data ?? [];
+}
+export async function addIncomeKeyword(ledgerId: string, keyword: string) {
+  await supabase.from("incomeKeywords").insert({ ledgerId, keyword, source: "user" }); touch();
+}
+export async function deleteIncomeKeyword(id: string) {
+  await supabase.from("incomeKeywords").delete().eq("id", id); touch();
 }
 
 // --- categories (per ledger) ---
