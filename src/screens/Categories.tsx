@@ -5,7 +5,6 @@ import { useCategories, useCurrentLedgerId, useIsOwner } from "../hooks/useLiveD
 import CategoryEditSheet, { ICON_CHOICES } from "../components/CategoryEditSheet";
 import Header from "../components/Header";
 import SlideToggle from "../components/SlideToggle";
-import ChipSelect from "../components/ChipSelect";
 import { catHex } from "../lib/categoryColor";
 import { CategoryRule, IncomeKeyword, TxKind } from "../types";
 
@@ -18,9 +17,8 @@ export default function Categories() {
   const isOwner = useIsOwner();
   const [side, setSide] = useState<TxKind>("expense");
   const [rules, setRules] = useState<CategoryRule[]>([]);
-  const [q, setQ] = useState("");
-  const [kw, setKw] = useState("");
-  const [ruleCat, setRuleCat] = useState("");
+  const [openCat, setOpenCat] = useState<string | null>(null); // 감지 단어를 펼친 카테고리 (단일 열림)
+  const [newKw, setNewKw] = useState("");                       // 펼친 카테고리에 추가할 단어
   const [incomeKws, setIncomeKws] = useState<IncomeKeyword[]>([]);
   const [ikw, setIkw] = useState("");
   const [editing, setEditing] = useState<Editing>(null);
@@ -30,7 +28,16 @@ export default function Categories() {
   const reloadKw = () => { if (lid) getIncomeKeywords(lid).then(setIncomeKws); };
   useEffect(reloadKw, [lid]);
 
-  const filteredRules = rules.filter((r) => r.keyword.includes(q) || r.category.includes(q));
+  const rulesFor = (name: string) => rules.filter((r) => r.category === name);
+  const toggleCat = (name: string) => { setOpenCat((c) => (c === name ? null : name)); setNewKw(""); };
+
+  async function addWord(catName: string) {
+    const v = newKw.trim();
+    if (!v || !lid) return;
+    await addUserRule(lid, v, catName);
+    setNewKw("");
+    reloadRules();
+  }
 
   async function remove(id: string, name: string) {
     if (name === "기타" || !lid) return;
@@ -59,68 +66,69 @@ export default function Categories() {
 
         {side === "expense" ? (
           <div className="anim-pop">
-            {/* 카테고리 */}
+            {/* 카테고리 + 감지 단어: 규칙(키워드→카테고리)을 카테고리에 묶어 보여준다 */}
             <div className={cardCls}>
               <div className="flex items-center justify-between px-3 py-2.5 border-b border-[color:var(--line)]">
-                <span className="text-[11px] text-[color:var(--sub)]">카테고리</span>
+                <span className="text-[11px] text-[color:var(--sub)]">카테고리 · 감지 단어</span>
                 {isOwner && (
                   <button className="text-xs text-[color:var(--accent)] flex items-center gap-1"
                     onClick={() => setEditing({ name: "", icon: ICON_CHOICES[0], color: "blue" })}>
-                    <i className="ti ti-plus text-sm" aria-hidden="true" /> 추가
+                    <i className="ti ti-plus text-sm" aria-hidden="true" /> 카테고리
                   </button>
                 )}
               </div>
+
               {categories.map((c) => {
                 const hex = catHex(c.color);
+                const kws = rulesFor(c.name);
+                const open = openCat === c.name;
                 return (
-                  <div key={c.id} className="flex items-center gap-3 px-3.5 py-2.5 text-sm border-b border-[color:var(--line)] last:border-0">
-                    <span className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ background: `color-mix(in srgb, ${hex} 16%, transparent)`, color: hex }}>
-                      <i className={`ti ti-${c.icon} text-lg`} aria-hidden="true" />
-                    </span>
-                    <span className="flex-1 font-medium">{c.name}</span>
-                    {isOwner && <button aria-label="수정" onClick={() => setEditing({ id: c.id, name: c.name, icon: c.icon, color: c.color })}><i className="ti ti-edit text-[color:var(--sub)] text-base" aria-hidden="true" /></button>}
-                    {isOwner && c.name !== "기타" && (
-                      <button aria-label="삭제" onClick={() => remove(c.id!, c.name)}><i className="ti ti-trash text-[color:var(--faint)] text-base" aria-hidden="true" /></button>
+                  <div key={c.id} className={`border-b border-[color:var(--line)] last:border-0 ${open ? "bg-[color:color-mix(in_srgb,var(--accent)_3%,transparent)]" : ""}`}>
+                    <button onClick={() => toggleCat(c.name)} className="w-full flex items-center gap-3 px-3.5 py-2.5 text-sm text-left">
+                      <span className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ background: `color-mix(in srgb, ${hex} 16%, transparent)`, color: hex }}>
+                        <i className={`ti ti-${c.icon} text-lg`} aria-hidden="true" />
+                      </span>
+                      <span className="flex-1 font-medium">{c.name}</span>
+                      {kws.length > 0 && <span className="text-[11px] text-[color:var(--faint)]">단어 {kws.length}</span>}
+                      <i className={`ti ti-chevron-${open ? "up" : "down"} text-sm text-[color:var(--faint)]`} aria-hidden="true" />
+                    </button>
+
+                    {open && (
+                      <div className="pl-[52px] pr-3.5 pb-3 anim-pop space-y-2.5">
+                        <div className="flex flex-wrap gap-1.5 items-center">
+                          {kws.map((r) => (
+                            <span key={r.id} className="inline-flex items-center gap-1.5 text-xs bg-[color:var(--card)] border border-[color:var(--line)] rounded-full pl-3 pr-2 py-1">
+                              {r.keyword}
+                              {isOwner && <button aria-label="단어 삭제" onClick={async () => { await deleteRule(r.id!); reloadRules(); }}><i className="ti ti-x text-[color:var(--faint)] text-[11px]" aria-hidden="true" /></button>}
+                            </span>
+                          ))}
+                          {kws.length === 0 && <span className="text-[11px] text-[color:var(--faint)]">감지 단어 없음</span>}
+                        </div>
+
+                        {isOwner && (
+                          <div className="flex items-center gap-2">
+                            <input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} value={newKw} onChange={(e) => setNewKw(e.target.value)}
+                              onKeyDown={(e) => { if (e.key === "Enter") addWord(c.name); }}
+                              placeholder="단어 추가 (예: 김밥)" className={`flex-1 ${fieldCls}`} />
+                            <button disabled={!newKw.trim()} className={`px-4 py-2 shrink-0 ${addBtnCls}`} onClick={() => addWord(c.name)}>추가</button>
+                          </div>
+                        )}
+
+                        {isOwner && (
+                          <div className="flex justify-end gap-3 pt-0.5 text-[11px]">
+                            <button className="text-[color:var(--sub)]" onClick={() => setEditing({ id: c.id, name: c.name, icon: c.icon, color: c.color })}>카테고리 수정</button>
+                            {c.name !== "기타" && <button className="text-[color:var(--up)]" onClick={() => remove(c.id!, c.name)}>삭제</button>}
+                          </div>
+                        )}
+                      </div>
                     )}
                   </div>
                 );
               })}
             </div>
-
-            {/* 자동 분류 규칙 (키워드 → 카테고리) */}
-            <div className={cardCls}>
-              <p className={capCls}>자동 분류 규칙 · 키워드 → 카테고리</p>
-              <div className="px-3 py-2 border-b border-[color:var(--line)]">
-                <div className="flex items-center gap-1.5 px-2 py-1.5 bg-[color:var(--chip)] border border-[color:var(--line)] rounded-full">
-                  <i className="ti ti-search text-[color:var(--sub)] text-sm" aria-hidden="true" />
-                  <input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} value={q} onChange={(e) => setQ(e.target.value)} placeholder="키워드·카테고리 검색"
-                    className="flex-1 text-xs outline-none bg-transparent" />
-                </div>
-              </div>
-              <div>
-                {filteredRules.map((r) => (
-                  <div key={r.id} className="flex items-center gap-2 px-3 py-2 text-xs border-b border-[color:var(--line)] last:border-0">
-                    <span className="flex-1">{r.keyword}{r.source === "user" && <span className="text-[color:var(--sub)]"> ·직접</span>}</span>
-                    <span className="text-[color:var(--sub)]">{r.category}</span>
-                    {isOwner && <button aria-label="규칙 삭제" onClick={async () => { await deleteRule(r.id!); reloadRules(); }}><i className="ti ti-x text-[color:var(--faint)] text-sm" aria-hidden="true" /></button>}
-                  </div>
-                ))}
-                {filteredRules.length === 0 && <p className="px-3 py-3 text-xs text-[color:var(--sub)]">검색 결과 없음</p>}
-              </div>
-              {isOwner && (
-                <div className="px-3 py-2.5 border-t border-[color:var(--line)] space-y-2.5">
-                  <input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} value={kw} onChange={(e) => setKw(e.target.value)} placeholder="키워드"
-                    className={`w-full ${fieldCls}`} />
-                  <ChipSelect options={categories.map((c) => ({ id: c.name, label: c.name }))}
-                    isActive={(id) => id === (ruleCat || categories[0]?.name)} onPick={setRuleCat} />
-                  <button disabled={!kw.trim()} className={`w-full py-2.5 ${addBtnCls}`}
-                    onClick={async () => {
-                      const cat = ruleCat || categories[0]?.name;
-                      if (kw.trim() && cat && lid) { await addUserRule(lid, kw.trim(), cat); setKw(""); reloadRules(); }
-                    }}><i className="ti ti-plus text-sm" aria-hidden="true" /> 규칙 추가</button>
-                </div>
-              )}
-            </div>
+            <p className="px-1 text-[11px] text-[color:var(--sub)] leading-relaxed">
+              카테고리를 열고 감지 단어를 넣으면, 빠른 추가에서 그 단어가 이 카테고리로 자동 분류돼요.
+            </p>
           </div>
         ) : (
           <div className="anim-pop">
