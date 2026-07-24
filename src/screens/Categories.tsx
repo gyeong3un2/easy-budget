@@ -28,7 +28,7 @@ function CatRow({ c, kws, open, isOwner, menuOpen, adding, newKw, setNewKw,
       className={`relative border-b border-[color:var(--line)] last:border-0 bg-[color:var(--card)] ${menuOpen ? "z-20" : ""} ${open ? "bg-[color:color-mix(in_srgb,var(--accent)_3%,var(--card))]" : ""}`}>
       <div className="flex items-center gap-1 pl-1.5 pr-2.5 py-1">
         <button aria-label="순서 변경" className="p-1 text-[color:var(--faint)] touch-none cursor-grab active:cursor-grabbing" {...attributes} {...listeners}>
-          <i className="ti ti-grip-vertical text-base" aria-hidden="true" />
+          <i className="ti ti-dots-vertical text-base" aria-hidden="true" />
         </button>
         <button onClick={onToggle} className="flex-1 min-w-0 flex items-center gap-3 py-1.5 text-sm text-left">
           <span className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ background: `color-mix(in srgb, ${hex} 16%, transparent)`, color: hex }}>
