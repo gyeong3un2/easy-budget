@@ -5,6 +5,7 @@ import { useCategories, useCurrentLedgerId, useIsOwner } from "../hooks/useLiveD
 import CategoryEditSheet, { ICON_CHOICES } from "../components/CategoryEditSheet";
 import Header from "../components/Header";
 import SlideToggle from "../components/SlideToggle";
+import ChipSelect from "../components/ChipSelect";
 import { catHex } from "../lib/categoryColor";
 import { CategoryRule, IncomeKeyword, TxKind } from "../types";
 
@@ -42,6 +43,8 @@ export default function Categories() {
 
   const cardCls = "bg-[color:var(--card)] border border-[color:var(--line)] rounded-[18px] overflow-hidden shadow-card mb-3";
   const capCls = "px-3 py-2.5 text-[11px] text-[color:var(--sub)] border-b border-[color:var(--line)]";
+  const fieldCls = "bg-[color:var(--chip)] border border-[color:var(--line)] rounded-xl px-3 py-2 text-sm outline-none focus:border-[color:var(--accent)]";
+  const addBtnCls = "flex items-center justify-center gap-1 bg-[color:var(--accent)] disabled:opacity-40 text-white rounded-xl text-xs font-semibold";
 
   return (
     <>
@@ -105,17 +108,16 @@ export default function Categories() {
                 {filteredRules.length === 0 && <p className="px-3 py-3 text-xs text-[color:var(--sub)]">검색 결과 없음</p>}
               </div>
               {isOwner && (
-                <div className="flex items-center gap-2 px-3 py-2 border-t border-[color:var(--line)]">
+                <div className="px-3 py-2.5 border-t border-[color:var(--line)] space-y-2.5">
                   <input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} value={kw} onChange={(e) => setKw(e.target.value)} placeholder="키워드"
-                    className="flex-1 text-xs border border-[color:var(--line)] rounded px-2 py-1 outline-none" />
-                  <select value={ruleCat || categories[0]?.name || ""} onChange={(e) => setRuleCat(e.target.value)} className="text-xs">
-                    {categories.map((c) => <option key={c.id}>{c.name}</option>)}
-                  </select>
-                  <button className="text-xs text-[color:var(--accent)]"
+                    className={`w-full ${fieldCls}`} />
+                  <ChipSelect options={categories.map((c) => ({ id: c.name, label: c.name }))}
+                    isActive={(id) => id === (ruleCat || categories[0]?.name)} onPick={setRuleCat} />
+                  <button disabled={!kw.trim()} className={`w-full py-2.5 ${addBtnCls}`}
                     onClick={async () => {
                       const cat = ruleCat || categories[0]?.name;
-                      if (kw && cat && lid) { await addUserRule(lid, kw, cat); setKw(""); reloadRules(); }
-                    }}>추가</button>
+                      if (kw.trim() && cat && lid) { await addUserRule(lid, kw.trim(), cat); setKw(""); reloadRules(); }
+                    }}><i className="ti ti-plus text-sm" aria-hidden="true" /> 규칙 추가</button>
                 </div>
               )}
             </div>
@@ -136,10 +138,10 @@ export default function Categories() {
               ))}
               {incomeKws.length === 0 && <p className="px-3 py-3 text-xs text-[color:var(--sub)]">키워드 없음</p>}
               {isOwner && (
-                <div className="flex items-center gap-2 px-3 py-2 border-t border-[color:var(--line)]">
+                <div className="flex items-center gap-2 px-3 py-2.5 border-t border-[color:var(--line)]">
                   <input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} value={ikw} onChange={(e) => setIkw(e.target.value)} placeholder="예: 부업, 배당"
-                    className="flex-1 text-xs border border-[color:var(--line)] rounded px-2 py-1 outline-none" />
-                  <button className="text-xs text-[color:var(--accent)]"
+                    className={`flex-1 ${fieldCls}`} />
+                  <button disabled={!ikw.trim()} className={`px-4 py-2 shrink-0 ${addBtnCls}`}
                     onClick={async () => { const v = ikw.trim(); if (v && lid) { await addIncomeKeyword(lid, v); setIkw(""); reloadKw(); } }}>추가</button>
                 </div>
               )}
