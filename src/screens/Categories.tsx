@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { addCategory, updateCategory, deleteCategory, countTxByCategory, addUserRule, deleteRule, getRules, getIncomeKeywords, addIncomeKeyword, deleteIncomeKeyword, setCategoryOrder } from "../lib/api";
 import { useCategories, useCurrentLedgerId, useIsOwner } from "../hooks/useLiveData";
@@ -13,11 +13,11 @@ import { CSS } from "@dnd-kit/utilities";
 
 type Editing = { id?: string; name: string; icon: string; color: string } | null;
 
-function CatRow({ c, kws, open, isOwner, menuOpen, adding, newKw, setNewKw,
-  onToggle, onMenu, onEdit, onDelete, onStartAdd, onAddWord, onDeleteRule }: {
-  c: Category; kws: CategoryRule[]; open: boolean; isOwner: boolean; menuOpen: boolean; adding: boolean;
+function CatRow({ c, kws, open, isOwner, adding, newKw, setNewKw,
+  onToggle, onMenu, onStartAdd, onAddWord, onDeleteRule }: {
+  c: Category; kws: CategoryRule[]; open: boolean; isOwner: boolean; adding: boolean;
   newKw: string; setNewKw: (v: string) => void;
-  onToggle: () => void; onMenu: () => void; onEdit: () => void; onDelete: () => void;
+  onToggle: () => void; onMenu: (e: MouseEvent<HTMLButtonElement>) => void;
   onStartAdd: () => void; onAddWord: () => void; onDeleteRule: (id: string) => void;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: c.id! });
@@ -25,7 +25,7 @@ function CatRow({ c, kws, open, isOwner, menuOpen, adding, newKw, setNewKw,
   const hex = catHex(c.color);
   return (
     <div ref={setNodeRef} style={style}
-      className={`relative border-b border-[color:var(--line)] last:border-0 bg-[color:var(--card)] ${menuOpen ? "z-20" : ""} ${open ? "bg-[color:color-mix(in_srgb,var(--accent)_3%,var(--card))]" : ""}`}>
+      className={`border-b border-[color:var(--line)] last:border-0 bg-[color:var(--card)] ${open ? "bg-[color:color-mix(in_srgb,var(--accent)_3%,var(--card))]" : ""}`}>
       <div className="flex items-center gap-1 pl-1.5 pr-2.5 py-1">
         <button aria-label="순서 변경" className="p-1 text-[color:var(--faint)] touch-none cursor-grab active:cursor-grabbing" {...attributes} {...listeners}>
           <i className="ti ti-dots-vertical text-base" aria-hidden="true" />
@@ -44,19 +44,6 @@ function CatRow({ c, kws, open, isOwner, menuOpen, adding, newKw, setNewKw,
           </button>
         )}
       </div>
-
-      {menuOpen && (
-        <div className="absolute right-2.5 top-12 z-30 bg-[color:var(--card)] border border-[color:var(--line)] rounded-xl shadow-card py-1 min-w-[120px]">
-          <button className="w-full flex items-center gap-2 px-3 py-2 text-xs text-left" onClick={onEdit}>
-            <i className="ti ti-edit text-sm text-[color:var(--sub)]" aria-hidden="true" /> 수정
-          </button>
-          {c.name !== "기타" && (
-            <button className="w-full flex items-center gap-2 px-3 py-2 text-xs text-left text-[color:var(--up)]" onClick={onDelete}>
-              <i className="ti ti-trash text-sm" aria-hidden="true" /> 삭제
-            </button>
-          )}
-        </div>
-      )}
 
       {open && (
         <div className="pl-[52px] pr-3.5 pb-3 anim-pop">
@@ -102,7 +89,7 @@ export default function Categories() {
   const [openCat, setOpenCat] = useState<string | null>(null); // 감지 단어를 펼친 카테고리 (단일 열림)
   const [addingCat, setAddingCat] = useState<string | null>(null); // 단어 입력 중인 카테고리
   const [newKw, setNewKw] = useState("");
-  const [menuFor, setMenuFor] = useState<string | null>(null);  // ⋮ 메뉴가 열린 카테고리
+  const [menu, setMenu] = useState<{ name: string; x: number; y: number } | null>(null); // ⋮ 떠있는 메뉴(화면 기준 좌표)
   const [incomeKws, setIncomeKws] = useState<IncomeKeyword[]>([]);
   const [ikw, setIkw] = useState("");
   const [editing, setEditing] = useState<Editing>(null);
@@ -117,7 +104,11 @@ export default function Categories() {
 
   const toggleCat = (name: string) => {
     setOpenCat((c) => (c === name ? null : name));
-    setAddingCat(null); setNewKw(""); setMenuFor(null);
+    setAddingCat(null); setNewKw(""); setMenu(null);
+  };
+  const openMenu = (e: MouseEvent<HTMLButtonElement>, name: string) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    setMenu((m) => (m?.name === name ? null : { name, x: r.right, y: r.bottom }));
   };
   const startAdd = (name: string) => { setAddingCat(name); setNewKw(""); };
   async function addWord(catName: string) {
@@ -161,7 +152,6 @@ export default function Categories() {
 
         {side === "expense" ? (
           <div className="anim-pop">
-            {menuFor && <div className="fixed inset-0 z-10" onClick={() => setMenuFor(null)} aria-hidden="true" />}
             <div className={cardCls}>
               <div className="flex items-center justify-between px-3 py-2.5 border-b border-[color:var(--line)]">
                 <span className="text-[11px] text-[color:var(--sub)]">카테고리 · 감지 단어</span>
@@ -177,11 +167,9 @@ export default function Categories() {
                 <SortableContext items={categories.map((c) => c.id!)} strategy={verticalListSortingStrategy}>
                   {categories.map((c) => (
                     <CatRow key={c.id} c={c} kws={rulesFor(c.name)} open={openCat === c.name} isOwner={isOwner}
-                      menuOpen={menuFor === c.name} adding={addingCat === c.name} newKw={newKw} setNewKw={setNewKw}
+                      adding={addingCat === c.name} newKw={newKw} setNewKw={setNewKw}
                       onToggle={() => toggleCat(c.name)}
-                      onMenu={() => setMenuFor((m) => (m === c.name ? null : c.name))}
-                      onEdit={() => { setMenuFor(null); setEditing({ id: c.id, name: c.name, icon: c.icon, color: c.color }); }}
-                      onDelete={() => { setMenuFor(null); remove(c.id!, c.name); }}
+                      onMenu={(e) => openMenu(e, c.name)}
                       onStartAdd={() => startAdd(c.name)}
                       onAddWord={() => addWord(c.name)}
                       onDeleteRule={async (id) => { await deleteRule(id); reloadRules(); }} />
@@ -218,6 +206,29 @@ export default function Categories() {
             </div>
           </div>
         )}
+
+        {menu && (() => {
+          const c = categories.find((x) => x.name === menu.name);
+          if (!c) return null;
+          return (
+            <>
+              <div className="fixed inset-0 z-40" onClick={() => setMenu(null)} aria-hidden="true" />
+              <div className="fixed z-50 bg-[color:var(--card)] border border-[color:var(--line)] rounded-xl shadow-card py-1 min-w-[128px] anim-pop"
+                style={{ top: menu.y + 6, right: Math.max(8, window.innerWidth - menu.x) }}>
+                <button className="w-full flex items-center gap-2 px-3.5 py-2.5 text-xs text-left"
+                  onClick={() => { setMenu(null); setEditing({ id: c.id, name: c.name, icon: c.icon, color: c.color }); }}>
+                  <i className="ti ti-edit text-sm text-[color:var(--sub)]" aria-hidden="true" /> 수정
+                </button>
+                {c.name !== "기타" && (
+                  <button className="w-full flex items-center gap-2 px-3.5 py-2.5 text-xs text-left text-[color:var(--up)]"
+                    onClick={() => { setMenu(null); remove(c.id!, c.name); }}>
+                    <i className="ti ti-trash text-sm" aria-hidden="true" /> 삭제
+                  </button>
+                )}
+              </div>
+            </>
+          );
+        })()}
 
         {editing && (
           <CategoryEditSheet
