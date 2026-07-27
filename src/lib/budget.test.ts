@@ -31,6 +31,14 @@ describe("budgetForMonth", () => {
     const b: Budget[] = [{ amount: 100, effectiveFrom: "2026-02" }];
     expect(budgetForMonth(b, 2026, 10)).toBe(100);
   });
+  test("입력 순서가 뒤섞여도 최신 예산 선택", () => {
+    const unsorted: Budget[] = [
+      { amount: 500000, effectiveFrom: "2026-04" },
+      { amount: 300000, effectiveFrom: "2026-03" },
+    ];
+    expect(budgetForMonth(unsorted, 2026, 5)).toBe(500000);
+    expect(budgetForMonth(unsorted, 2026, 3)).toBe(300000);
+  });
 });
 
 describe("budgetStatus", () => {
@@ -56,6 +64,9 @@ describe("pacePosition", () => {
     const today = new Date(2026, 6, 24);
     expect(pacePosition(2026, 6, today)).toBeNull();
     expect(pacePosition(2026, 8, today)).toBeNull();
+  });
+  test("말일이면 pace = 1", () => {
+    expect(pacePosition(2026, 7, new Date(2026, 6, 31))).toBeCloseTo(1, 5);
   });
 });
 
@@ -83,5 +94,8 @@ describe("dailyAllowance", () => {
   test("다른 달이면 null", () => {
     const today = new Date(2026, 6, 24);
     expect(dailyAllowance(930000, 1500000, 2026, 8, today)).toBeNull();
+  });
+  test("말일이면 남은일수 1로 계산", () => {
+    expect(dailyAllowance(1400000, 1500000, 2026, 7, new Date(2026, 6, 31))).toBe(100000);
   });
 });

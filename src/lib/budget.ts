@@ -10,7 +10,7 @@ export function budgetForMonth(budgets: Budget[], year: number, month: number): 
   const key = ym(year, month);
   const applicable = budgets
     .filter((b) => b.effectiveFrom <= key)
-    .sort((a, b) => (a.effectiveFrom < b.effectiveFrom ? 1 : -1));
+    .sort((a, b) => (a.effectiveFrom < b.effectiveFrom ? 1 : a.effectiveFrom > b.effectiveFrom ? -1 : 0));
   return applicable.length ? applicable[0].amount : null;
 }
 
