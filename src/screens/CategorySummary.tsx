@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { useTransactions } from "../hooks/useLiveData";
+import { useTransactions, useBudgets, useBudgetConfig } from "../hooks/useLiveData";
 import { monthlyTotal, monthlyTrend, fixedVsVariable, biggestCategoryChange } from "../lib/aggregate";
+import { budgetForMonth, budgetStatus, pacePosition } from "../lib/budget";
 import CategoryDonutList from "../components/CategoryDonutList";
+import BudgetBar from "../components/BudgetBar";
 import AnimatedNumber from "../components/AnimatedNumber";
 import Header from "../components/Header";
 
@@ -22,6 +24,14 @@ export default function CategorySummary() {
   const avg = Math.round(trend.reduce((s, t) => s + t.total, 0) / trend.length);
 
   const total = monthlyTotal(txs, sel.y, sel.m);
+  const budgets = useBudgets();
+  const budgetCfg = useBudgetConfig();
+  const selBudget = budgetForMonth(budgets, sel.y, sel.m);
+  const budgetOn = budgetCfg.enabled && selBudget != null;
+  const selStatus = budgetOn ? budgetStatus(total, selBudget!, budgetCfg.warnPct) : "ok";
+  const selPct = budgetOn && selBudget! > 0 ? Math.round((total / selBudget!) * 100) : 0;
+  const selPace = budgetOn ? pacePosition(sel.y, sel.m, new Date()) : null;
+  const withinBudget = budgetOn && total < selBudget!;
   const [py, pm] = sel.m === 1 ? [sel.y - 1, 12] : [sel.y, sel.m - 1];
   const prevTotal = monthlyTotal(txs, py, pm);
   const delta = total - prevTotal;
@@ -93,6 +103,13 @@ export default function CategorySummary() {
         <div className="bg-[color:var(--card)] border border-[color:var(--line)] rounded-[18px] p-4 shadow-card">
           <p className="text-[12px] text-[color:var(--sub)]">{sel.m}월 지출</p>
           <p className="text-[30px] font-extrabold tracking-tight leading-tight tabular-nums"><AnimatedNumber value={total} /><span className="text-[15px] text-[color:var(--sub)] font-semibold">원</span></p>
+          {budgetOn && (
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2.5 py-1 rounded-full mt-2"
+              style={{ background: withinBudget ? "#e7f7ef" : "#fdecee", color: withinBudget ? "#0a7f4e" : "#c0303b" }}>
+              <i className={`ti ${withinBudget ? "ti-check" : "ti-alert-triangle"} text-[11px]`} aria-hidden="true" />
+              {withinBudget ? "예산 내" : "예산 초과"}
+            </span>
+          )}
           {prevTotal > 0 && (
             <p className={`text-xs mt-1 font-medium ${delta <= 0 ? "text-[color:var(--good)]" : "text-[color:var(--up)]"}`}>
               지난달보다 {Math.abs(delta).toLocaleString()}원 {delta <= 0 ? "덜" : "더"} 썼어요{vsAvg != null && <span className="text-[color:var(--sub)] font-normal"> · 평균 대비 {vsAvg >= 0 ? "+" : ""}{vsAvg}%</span>}
@@ -100,6 +117,16 @@ export default function CategorySummary() {
           )}
           {fv.fixed > 0 && (
             <p className="text-[11px] text-[color:var(--sub)] mt-1.5 pt-2 border-t border-[color:var(--line)]">이 중 구독·할부 <b className="text-[color:var(--ink)]">{fv.fixed.toLocaleString()}원</b> · {fixedPct}%</p>
+          )}
+
+          {budgetOn && (
+            <div className="mt-3">
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="text-[12px] text-[color:var(--sub)]">예산 {selBudget!.toLocaleString()}원</span>
+                <span className="text-[12px] font-medium" style={{ color: selStatus === "over" ? "var(--up)" : selStatus === "warn" ? "#b06f00" : "var(--accent)" }}>{selPct}% 사용</span>
+              </div>
+              <BudgetBar spent={total} budget={selBudget!} status={selStatus} pace={selPace} />
+            </div>
           )}
 
           <div className="flex items-center justify-between mt-3 mb-1">
