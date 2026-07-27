@@ -3,12 +3,14 @@ import { useNavigate } from "react-router-dom";
 import {
   getCurrentLedgerId,
   addIncomeSource, updateIncomeSource, deleteIncomeSource,
-  updateMyName,
+  updateMyName, upsertBudget, upsertBudgetConfig,
 } from "../lib/api";
-import { useIncomeSources, useMyProfile, useIsOwner } from "../hooks/useLiveData";
+import { useIncomeSources, useMyProfile, useIsOwner, useBudgets, useBudgetConfig, useCurrentLedgerId } from "../hooks/useLiveData";
+import { budgetForMonth } from "../lib/budget";
 import { useAuth } from "../lib/auth";
 import Header from "../components/Header";
 import IncomeSourceEditSheet from "../components/IncomeSourceEditSheet";
+import BudgetEditSheet from "../components/BudgetEditSheet";
 import InlineEdit from "../components/InlineEdit";
 
 type EditingSrc = { id?: string; name: string; amount: number; day: number } | null;
@@ -20,6 +22,32 @@ export default function Settings() {
   const me = useMyProfile();
   const isOwner = useIsOwner();
   const [editingSrc, setEditingSrc] = useState<EditingSrc>(null);
+  const ledgerId = useCurrentLedgerId();
+  const budgets = useBudgets();
+  const cfg = useBudgetConfig();
+  const now = new Date();
+  const curBudget = budgetForMonth(budgets, now.getFullYear(), now.getMonth() + 1);
+  const [budgetSheetOpen, setBudgetSheetOpen] = useState(false);
+
+  const applyAmount = async (amount: number) => {
+    if (!ledgerId) return;
+    const eff = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    await upsertBudget(ledgerId, amount, eff);
+    if (!cfg.enabled) await upsertBudgetConfig(ledgerId, { enabled: true, warnPct: cfg.warnPct });
+    setBudgetSheetOpen(false);
+  };
+  const toggleEnabled = async () => {
+    if (!ledgerId) return;
+    if (!cfg.enabled) {
+      if (curBudget == null) { setBudgetSheetOpen(true); return; }
+      await upsertBudgetConfig(ledgerId, { enabled: true, warnPct: cfg.warnPct });
+    } else {
+      await upsertBudgetConfig(ledgerId, { enabled: false, warnPct: cfg.warnPct });
+    }
+  };
+  const setWarn = async (p: number) => {
+    if (ledgerId) await upsertBudgetConfig(ledgerId, { enabled: cfg.enabled, warnPct: p });
+  };
 
   async function saveSource(name: string, amount: number, day: number) {
     if (editingSrc?.id != null) {
@@ -47,6 +75,43 @@ export default function Settings() {
             <span className="flex-1 text-sm text-[color:var(--sub)]">{me.email}</span>
           </div>
         </div>
+
+        {isOwner && (
+          <div className="bg-[color:var(--card)] border border-[color:var(--line)] rounded-[18px] shadow-card p-4 mb-3 anim-enter">
+            <div className="flex items-center justify-between">
+              <span className="text-[15px] font-semibold">월 예산 사용</span>
+              <button
+                role="switch"
+                aria-checked={cfg.enabled}
+                onClick={toggleEnabled}
+                className={`w-11 h-6 rounded-full relative transition-colors ${cfg.enabled ? "bg-[color:var(--accent)]" : "bg-[color:var(--line)]"}`}
+              >
+                <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white transition-all ${cfg.enabled ? "right-0.5" : "left-0.5"}`} />
+              </button>
+            </div>
+            <p className="text-[12px] text-[color:var(--sub)] mt-1.5">홈·월별 분석이 예산 기준으로 표시돼요.</p>
+            {cfg.enabled && (
+              <>
+                <button onClick={() => setBudgetSheetOpen(true)} className="w-full flex items-center justify-between border-t border-[color:var(--line)] mt-3 pt-3 text-left">
+                  <span className="text-[14px] text-[color:var(--sub)]">월 예산</span>
+                  <span className="text-[16px] font-semibold">{(curBudget ?? 0).toLocaleString()}원 <i className="ti ti-chevron-right text-[color:var(--faint)] text-sm" /></span>
+                </button>
+                <div className="mt-3">
+                  <p className="text-[14px] text-[color:var(--sub)] mb-2">주의 알림 기준</p>
+                  <div className="flex gap-1.5">
+                    {[70, 80, 90].map((p) => (
+                      <button key={p} onClick={() => setWarn(p)}
+                        className={`flex-1 py-1.5 rounded-full text-[12px] font-medium ${cfg.warnPct === p ? "bg-[color:var(--bg-accent)] text-[color:var(--accent)]" : "bg-[color:var(--line)] text-[color:var(--sub)]"}`}>
+                        {p}%
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <p className="text-[11px] text-[color:var(--faint)] mt-3">{now.getMonth() + 1}월부터 적용 · 이전 달 예산은 유지</p>
+              </>
+            )}
+          </div>
+        )}
 
         <div className="bg-[color:var(--card)] border border-[color:var(--line)] rounded-[18px] overflow-hidden shadow-card mb-3 anim-enter" style={{ animationDelay: "60ms" }}>
           <div className="flex items-center justify-between px-3.5 py-3 border-b border-[color:var(--line)]">
@@ -100,6 +165,10 @@ export default function Settings() {
           onClose={() => setEditingSrc(null)}
           onSave={saveSource}
         />
+      )}
+
+      {budgetSheetOpen && (
+        <BudgetEditSheet initial={curBudget ?? 0} onSave={applyAmount} onClose={() => setBudgetSheetOpen(false)} />
       )}
     </>
   );
