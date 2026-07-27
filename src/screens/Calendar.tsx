@@ -3,7 +3,7 @@ import { useTransactions, useCategories, useIncomeSources, useMembers, useCards,
 import { dayTotals, monthlyTotal, monthlyIncomeSum } from "../lib/aggregate";
 import { abbrevKRW } from "../lib/format";
 import { catHex } from "../lib/categoryColor";
-import { budgetForMonth, budgetStatus } from "../lib/budget";
+import { budgetForMonth, budgetStatus, projectedTotal } from "../lib/budget";
 import QuickAddSheet from "../components/QuickAddSheet";
 import TxDetailSheet from "../components/TxDetailSheet";
 import Header from "../components/Header";
@@ -40,6 +40,8 @@ export default function Calendar() {
   const spentThisMonth = monthExpense;
   const bStatus = budgetCfg.enabled && budget != null ? budgetStatus(spentThisMonth, budget, budgetCfg.warnPct) : "ok";
   const bPct = budget && budget > 0 ? Math.round((spentThisMonth / budget) * 100) : 0;
+  const bProjected = budgetCfg.enabled && budget != null ? projectedTotal(spentThisMonth, y, m, new Date()) : null;
+  const projectedOver = bProjected != null && budget != null && bProjected >= budget;
 
   const firstWeekday = new Date(y, m - 1, 1).getDay();
   const daysInMonth = new Date(y, m, 0).getDate();
@@ -82,7 +84,7 @@ export default function Calendar() {
       />
       <div className="p-4 space-y-3">
         {budgetCfg.enabled && budget != null && bStatus !== "ok" && (
-          <BudgetBanner status={bStatus} overBy={Math.max(0, spentThisMonth - budget)} pct={bPct} />
+          <BudgetBanner status={bStatus} overBy={Math.max(0, spentThisMonth - budget)} pct={bPct} projectedOver={projectedOver} />
         )}
 
         {/* 요약 2박스 */}

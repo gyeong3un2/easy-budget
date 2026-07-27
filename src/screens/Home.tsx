@@ -6,7 +6,7 @@ import { fixedTotalForMonth } from "../lib/subscriptions";
 import { isInstallmentChargedIn } from "../lib/installments";
 import { upcomingCardAlerts } from "../lib/billing";
 import { catHex } from "../lib/categoryColor";
-import { budgetForMonth, budgetStatus, pacePosition, dailyAllowance } from "../lib/budget";
+import { budgetForMonth, budgetStatus, pacePosition, dailyAllowance, projectedTotal } from "../lib/budget";
 import AnimatedNumber from "../components/AnimatedNumber";
 import LedgerSwitcher from "../components/LedgerSwitcher";
 import QuickAddSheet from "../components/QuickAddSheet";
@@ -39,6 +39,12 @@ export default function Home() {
   const bPace = budgetOn ? pacePosition(y, m, now) : null;
   const bDaily = budgetOn ? dailyAllowance(spent, budget!, y, m, now) : null;
   const bPct = budgetOn && budget! > 0 ? Math.round((spent / budget!) * 100) : 0;
+  const bProjected = budgetOn ? projectedTotal(spent, y, m, now) : null;
+  const projectedOver = bProjected != null && budget != null && bProjected >= budget!;
+  const barFrac = budgetOn && budget! > 0 ? spent / budget! : 0;
+  const budgetPill = bStatus === "over" ? "초과" : bStatus === "warn" ? "주의" : (bPace != null && barFrac < bPace ? "여유 있음" : "적정");
+  const pillColor = bStatus === "over" ? "var(--up)" : bStatus === "warn" ? "#b06f00" : "var(--accent)";
+  const pillBg = bStatus === "over" ? "#fdecee" : bStatus === "warn" ? "#fef1dc" : "var(--bg-accent)";
   const subscriptions = useSubscriptions();
   const subsThisMonth = fixedTotalForMonth(subscriptions, y, m);
   const installments = useInstallments();
@@ -114,10 +120,13 @@ export default function Home() {
         <>
         {budgetOn ? (
           <div className="anim-enter">
-            <BudgetBanner status={bStatus} overBy={Math.max(0, spent - budget!)} pct={bPct} />
+            <BudgetBanner status={bStatus} overBy={Math.max(0, spent - budget!)} pct={bPct} projectedOver={projectedOver} />
             <div className="bg-[color:var(--card)] border border-[color:var(--line)] rounded-[18px] shadow-card p-4 mt-3">
               <div className="flex items-center justify-between">
-                <span className="text-[13px] text-[color:var(--sub)]">{bStatus === "over" ? "이번 달 초과" : "이번 달 남은 예산"}</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-[13px] text-[color:var(--sub)]">{bStatus === "over" ? "이번 달 초과" : "이번 달 남은 예산"}</span>
+                  <span className="text-[11px] font-medium px-2 py-0.5 rounded-full" style={{ background: pillBg, color: pillColor }}>{budgetPill}</span>
+                </div>
                 <span className="text-[13px] text-[color:var(--sub)]">수입 {income.toLocaleString()}원</span>
               </div>
               <p className="text-[30px] font-extrabold tracking-tight leading-none mt-1.5 tabular-nums"

@@ -15,4 +15,8 @@ describe("BudgetBanner", () => {
     render(<BudgetBanner status="over" overBy={120000} pct={108} />);
     expect(screen.getByText(/120,000원 넘었어요/)).toBeTruthy();
   });
+  test("warn + projectedOver면 속도 경고 문구", () => {
+    render(<BudgetBanner status="warn" overBy={0} pct={85} projectedOver />);
+    expect(screen.getByText(/이 속도면 예산을 초과해요/)).toBeTruthy();
+  });
 });
