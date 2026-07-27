@@ -33,7 +33,15 @@ export default function TxEditSheet({ tx, onClose }: { tx: Transaction; onClose:
   }
 
   return (
-    <BottomSheet onClose={onClose}>
+    <BottomSheet onClose={onClose} footer={
+      <div className="flex gap-2">
+        <button onClick={onClose} className="px-4 rounded-xl py-3 text-sm font-medium text-[color:var(--sub)] bg-[color:var(--chip)]">취소</button>
+        <button onClick={save} disabled={amount <= 0}
+          className="flex-1 flex items-center justify-center gap-1.5 bg-[color:var(--accent)] disabled:opacity-40 text-white rounded-xl py-3 text-sm font-medium">
+          <i className="ti ti-check text-lg" aria-hidden="true" /> 저장
+        </button>
+      </div>
+    }>
         <p className="text-center text-sm font-medium mb-2.5">내역 수정</p>
 
         <div className="mb-2.5">
@@ -88,13 +96,6 @@ export default function TxEditSheet({ tx, onClose }: { tx: Transaction; onClose:
           </>
         )}
 
-        <div className="flex gap-2">
-          <button onClick={onClose} className="px-4 rounded-xl py-3 text-sm font-medium text-[color:var(--sub)] bg-[color:var(--chip)]">취소</button>
-          <button onClick={save} disabled={amount <= 0}
-            className="flex-1 flex items-center justify-center gap-1.5 bg-[color:var(--accent)] disabled:opacity-40 text-white rounded-xl py-3 text-sm font-medium">
-            <i className="ti ti-check text-lg" aria-hidden="true" /> 저장
-          </button>
-        </div>
     </BottomSheet>
   );
 }

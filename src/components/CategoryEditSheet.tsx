@@ -41,7 +41,12 @@ export default function CategoryEditSheet({
   const hex = (COLOR_CHOICES.find(([k]) => k === color)?.[1]) ?? "#8b95a1";
 
   return (
-    <BottomSheet onClose={onClose}>
+    <BottomSheet onClose={onClose} footer={
+      <button onClick={() => name.trim() && onSave(name.trim(), icon, color)} disabled={!name.trim()}
+        className="w-full flex items-center justify-center gap-1.5 bg-[color:var(--accent)] disabled:opacity-40 text-white rounded-xl py-3.5 text-sm font-bold">
+        <i className="ti ti-check text-lg" aria-hidden="true" /> 저장
+      </button>
+    }>
         <p className="text-[15px] font-bold mb-3">{title}</p>
 
         {/* 미리보기 + 이름 */}
@@ -74,11 +79,6 @@ export default function CategoryEditSheet({
             </button>
           ))}
         </div>
-
-        <button onClick={() => name.trim() && onSave(name.trim(), icon, color)} disabled={!name.trim()}
-          className="w-full flex items-center justify-center gap-1.5 bg-[color:var(--accent)] disabled:opacity-40 text-white rounded-xl py-3.5 text-sm font-bold">
-          <i className="ti ti-check text-lg" aria-hidden="true" /> 저장
-        </button>
     </BottomSheet>
   );
 }

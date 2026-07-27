@@ -22,7 +22,7 @@ export default function Onboarding() {
   }
 
   return (
-    <div className="max-w-md mx-auto min-h-screen flex flex-col justify-center p-6">
+    <div className="max-w-md mx-auto min-h-dvh flex flex-col justify-center p-6">
       <div className="w-14 h-14 rounded-2xl bg-[color:var(--bg-accent)] flex items-center justify-center mx-auto mb-4">
         <i className="ti ti-book-2 text-[28px] text-[color:var(--accent)]" aria-hidden="true" />
       </div>

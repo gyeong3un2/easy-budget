@@ -20,6 +20,7 @@ const spa404 = {
 
 export default defineConfig({
   base,
+  server: { port: 5171, strictPort: true },
   plugins: [
     react(),
     spa404,

@@ -61,7 +61,17 @@ export default function SubscriptionEditSheet({
   const modeIdx = MODES.findIndex((x) => x.key === mode);
 
   return (
-    <BottomSheet onClose={onClose}>
+    <BottomSheet onClose={onClose} footer={
+      <>
+        <button onClick={() => { if (valid) { const c = compute(); onSave(name.trim(), amount, c.intervalMonths, c.startDate, cardId, cat); } }} disabled={!valid}
+          className="w-full flex items-center justify-center gap-1.5 bg-[color:var(--accent)] disabled:opacity-40 text-white rounded-xl py-3 text-sm font-medium">
+          <i className="ti ti-check text-lg" aria-hidden="true" /> 저장
+        </button>
+        {onDelete && (
+          <button onClick={onDelete} className="w-full text-center text-sm text-red-500 py-3 mt-1">삭제</button>
+        )}
+      </>
+    }>
         <p className="text-[15px] font-medium mb-3">{title}</p>
 
         <label className="block text-[11px] text-[color:var(--sub)] mb-1">이름</label>
@@ -140,13 +150,6 @@ export default function SubscriptionEditSheet({
           </>
         )}
 
-        <button onClick={() => { if (valid) { const c = compute(); onSave(name.trim(), amount, c.intervalMonths, c.startDate, cardId, cat); } }} disabled={!valid}
-          className="w-full flex items-center justify-center gap-1.5 bg-[color:var(--accent)] disabled:opacity-40 text-white rounded-xl py-3 text-sm font-medium">
-          <i className="ti ti-check text-lg" aria-hidden="true" /> 저장
-        </button>
-        {onDelete && (
-          <button onClick={onDelete} className="w-full text-center text-sm text-red-500 py-3 mt-1">삭제</button>
-        )}
     </BottomSheet>
   );
 }

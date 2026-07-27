@@ -31,12 +31,12 @@ export default function App() {
   useApprovedJoinRedirect();
   const gate = useLedgerGate(session?.user?.id);
   useEffect(() => { if (gate.id) { catchUpInstallments(gate.id); catchUpSubscriptions(gate.id); } }, [gate.id]);
-  if (loading) return <div className="min-h-screen" />;
+  if (loading) return <div className="min-h-dvh" />;
   if (!session || recovery) return <Login />;
-  if (!gate.ready) return <div className="min-h-screen" />;
+  if (!gate.ready) return <div className="min-h-dvh" />;
   if (!gate.id) return <Onboarding />;
   return (
-    <div className="max-w-md mx-auto min-h-screen pb-[calc(5rem_+_env(safe-area-inset-bottom))]">
+    <div className="max-w-md mx-auto min-h-dvh pb-[calc(5rem_+_env(safe-area-inset-bottom))]">
       <PullToRefresh>
       <Routes>
         <Route path="/" element={<Home />} />

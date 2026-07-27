@@ -25,7 +25,12 @@ export default function IncomeSourceEditSheet({
   const valid = name.trim() && amount > 0 && day >= 1 && day <= 31;
 
   return (
-    <BottomSheet onClose={onClose}>
+    <BottomSheet onClose={onClose} footer={
+      <button onClick={() => valid && onSave(name.trim(), amount, day)} disabled={!valid}
+        className="w-full flex items-center justify-center gap-1.5 bg-[color:var(--accent)] disabled:opacity-40 text-white rounded-xl py-3 text-sm font-medium">
+        <i className="ti ti-check text-lg" aria-hidden="true" /> 저장
+      </button>
+    }>
         <p className="text-[15px] font-medium mb-3">{title}</p>
 
         <label className="block text-[11px] text-[color:var(--sub)] mb-1">이름</label>
@@ -43,11 +48,6 @@ export default function IncomeSourceEditSheet({
             className="w-14 text-right border border-[color:var(--line)] rounded px-2 py-1.5 outline-none" />
           일
         </div>
-
-        <button onClick={() => valid && onSave(name.trim(), amount, day)} disabled={!valid}
-          className="w-full flex items-center justify-center gap-1.5 bg-[color:var(--accent)] disabled:opacity-40 text-white rounded-xl py-3 text-sm font-medium">
-          <i className="ti ti-check text-lg" aria-hidden="true" /> 저장
-        </button>
     </BottomSheet>
   );
 }

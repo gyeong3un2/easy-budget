@@ -29,7 +29,17 @@ export default function InstallmentEditSheet({ title = "할부 추가", initial,
   const endLabel = installmentChargeDate(startDate, months).slice(0, 7);
 
   return (
-    <BottomSheet onClose={onClose}>
+    <BottomSheet onClose={onClose} footer={
+      <>
+        <button onClick={() => { if (valid) onSave({ name: name.trim(), total, months, startDate, category: cat, cardId }); }} disabled={!valid}
+          className="w-full flex items-center justify-center gap-1.5 bg-[color:var(--accent)] disabled:opacity-40 text-white rounded-xl py-3 text-sm font-medium">
+          <i className="ti ti-check text-lg" aria-hidden="true" /> 저장
+        </button>
+        {onDelete && (
+          <button onClick={onDelete} className="w-full text-center text-sm text-red-500 py-3 mt-1">할부 취소</button>
+        )}
+      </>
+    }>
         <p className="text-[15px] font-medium mb-3">{title}</p>
 
         <label className="block text-[11px] text-[color:var(--sub)] mb-1">이름</label>
@@ -77,14 +87,6 @@ export default function InstallmentEditSheet({ title = "할부 추가", initial,
         <div className="bg-[color:var(--bg-accent)] rounded-xl p-2.5 text-center text-[12px] text-[color:var(--accent)] mb-3">
           월 {monthly.toLocaleString()}원 · {endLabel} 종료
         </div>
-
-        <button onClick={() => { if (valid) onSave({ name: name.trim(), total, months, startDate, category: cat, cardId }); }} disabled={!valid}
-          className="w-full flex items-center justify-center gap-1.5 bg-[color:var(--accent)] disabled:opacity-40 text-white rounded-xl py-3 text-sm font-medium">
-          <i className="ti ti-check text-lg" aria-hidden="true" /> 저장
-        </button>
-        {onDelete && (
-          <button onClick={onDelete} className="w-full text-center text-sm text-red-500 py-3 mt-1">할부 취소</button>
-        )}
     </BottomSheet>
   );
 }

@@ -36,7 +36,7 @@ export default function Login() {
   if (recovery) {
     const ok = pw.length >= 8 && pw === pw2;
     return (
-      <div className="max-w-md mx-auto min-h-screen flex flex-col justify-center p-6">
+      <div className="max-w-md mx-auto min-h-dvh flex flex-col justify-center p-6">
         <p className="text-[22px] font-medium mb-1">새 비밀번호 설정</p>
         <p className="text-sm text-[color:var(--sub)] mb-6">새로 쓸 비밀번호를 입력하세요</p>
         <div className={`${PWWRAP} mb-2.5`}>
@@ -65,7 +65,7 @@ export default function Login() {
 
   if (mode === "reset") {
     return (
-      <div className="max-w-md mx-auto min-h-screen flex flex-col justify-center p-6">
+      <div className="max-w-md mx-auto min-h-dvh flex flex-col justify-center p-6">
         <p className="text-[18px] font-medium mb-1">비밀번호 재설정</p>
         <p className="text-sm text-[color:var(--sub)] mb-6">가입한 이메일로 재설정 링크를 보내드려요</p>
         <input className={`${INPUT} mb-3`} type="email" autoCapitalize="none" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="이메일" />
@@ -97,7 +97,7 @@ export default function Login() {
   }
 
   return (
-    <div className="max-w-md mx-auto min-h-screen flex flex-col justify-center p-6">
+    <div className="max-w-md mx-auto min-h-dvh flex flex-col justify-center p-6">
       <p className="text-[22px] font-medium mb-1">가계부</p>
       <p className="text-sm text-[color:var(--sub)] mb-6">{isSignup ? "회원가입" : "이메일로 로그인해요"}</p>
 

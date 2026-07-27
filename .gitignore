@@ -3,3 +3,5 @@ dist
 .DS_Store
 dev-dist
 .env
+
+.superpowers/
