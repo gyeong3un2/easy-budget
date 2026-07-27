@@ -18,6 +18,10 @@ vi.mock("../lib/api", () => ({
   getCurrentLedgerId: () => "L1",
   getDefaultCard: vi.fn().mockResolvedValue(null),
   registerInstallment: vi.fn(),
+  getBudgets: vi.fn().mockResolvedValue([]),
+  getBudgetConfig: vi.fn().mockResolvedValue({ enabled: false, warnPct: 80 }),
+  upsertBudget: vi.fn().mockResolvedValue(undefined),
+  upsertBudgetConfig: vi.fn().mockResolvedValue(undefined),
 }));
 
 describe("QuickAddSheet initialText", () => {

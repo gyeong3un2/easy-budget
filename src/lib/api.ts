@@ -1,5 +1,5 @@
 import { supabase } from "./supabase";
-import { Transaction, CategoryRule, IncomeKeyword, Ledger, Card, LedgerMember, JoinRequest, Category, IncomeSource, Subscription, Installment } from "../types";
+import { Transaction, CategoryRule, IncomeKeyword, Ledger, Card, LedgerMember, JoinRequest, Category, IncomeSource, Subscription, Installment, Budget, BudgetConfig } from "../types";
 import { DEFAULT_RULES, DEFAULT_CATEGORIES, DEFAULT_INCOME_KEYWORDS } from "./defaults";
 import { pickLedgerId } from "./ledgerPrefs";
 import { dueInstallmentSeqs, installmentChargeDate } from "./installments";
@@ -140,6 +140,24 @@ export async function addIncomeKeyword(ledgerId: string, keyword: string) {
 }
 export async function deleteIncomeKeyword(id: string) {
   await supabase.from("incomeKeywords").delete().eq("id", id); touch();
+}
+
+// 예산 -----------------------------------------------------------
+export async function getBudgets(ledgerId: string): Promise<Budget[]> {
+  const { data } = await supabase.from("budgets").select("*").eq("ledgerId", ledgerId).order("effectiveFrom");
+  return (data as Budget[]) ?? [];
+}
+export async function upsertBudget(ledgerId: string, amount: number, effectiveFrom: string) {
+  await supabase.from("budgets").upsert({ ledgerId, amount, effectiveFrom }, { onConflict: "ledgerId,effectiveFrom" });
+  touch();
+}
+export async function getBudgetConfig(ledgerId: string): Promise<BudgetConfig> {
+  const { data } = await supabase.from("budgetConfig").select("*").eq("ledgerId", ledgerId).maybeSingle();
+  return (data as BudgetConfig) ?? { ledgerId, enabled: false, warnPct: 80 };
+}
+export async function upsertBudgetConfig(ledgerId: string, cfg: { enabled: boolean; warnPct: number }) {
+  await supabase.from("budgetConfig").upsert({ ledgerId, ...cfg }, { onConflict: "ledgerId" });
+  touch();
 }
 
 // --- categories (per ledger) ---
