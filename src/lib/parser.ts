@@ -28,9 +28,18 @@ function tokenToAmount(token: string): number {
 
 // 금액 후보 토큰: 아라비아 숫자와 한글 수사(자리·단위)가 이어진 덩어리.
 const AMOUNT_TOKEN = /[0-9.,영공일이삼사오육칠팔구십백천만억]+/g;
-// 실제 금액으로 인정할 조건: 숫자(0-9 또는 일~구)나 큰 단위(만/억)를 포함해야 함.
-// → '천천히'·'백화점'·'천사' 같은 단어에 든 십/백/천 은 금액으로 오인하지 않는다.
-const HAS_VALUE = /[0-9일이삼사오육칠팔구만억]/;
+// 실제 금액으로 인정할 조건:
+//  - 아라비아 숫자가 있거나
+//  - 만/억이 있거나(만원·백만·일억 …)
+//  - 한글 숫자(일~구)와 자리 단위(십/백/천/만/억)가 함께 있을 때(삼천·오백만 …).
+// → '천천히'·'백화점'의 십/백/천, '삼겹살'·'육개장'의 단독 한글 숫자는 금액으로 오인하지 않는다.
+const HAS_ARABIC = /[0-9]/;
+const HAS_BIG = /[만억]/;
+const HAS_SINO = /[영공일이삼사오육칠팔구]/;
+const HAS_UNIT = /[십백천만억]/;
+function isAmountToken(token: string): boolean {
+  return HAS_ARABIC.test(token) || HAS_BIG.test(token) || (HAS_SINO.test(token) && HAS_UNIT.test(token));
+}
 
 export function parseExpense(input: string): ParseResult {
   const text = input.trim();
@@ -39,7 +48,7 @@ export function parseExpense(input: string): ParseResult {
   let amount = 0;
   // 가격은 보통 문장 끝에 오므로, 유효한 토큰 중 "마지막" 것을 금액으로 쓴다.
   for (const m of text.matchAll(AMOUNT_TOKEN)) {
-    if (!HAS_VALUE.test(m[0])) continue;
+    if (!isAmountToken(m[0])) continue;
     const v = tokenToAmount(m[0]);
     if (v > 0) { picked = m; amount = v; }
   }

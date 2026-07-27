@@ -82,4 +82,11 @@ describe("parseExpense - 한글 숫자 단위", () => {
     expect(parseExpense("천천히")).toEqual({ amount: null, description: "천천히" });
     expect(parseExpense("백화점")).toEqual({ amount: null, description: "백화점" });
   });
+
+  test("단독 한글 숫자(삼겹살·오이 등)는 금액으로 오인하지 않음", () => {
+    expect(parseExpense("삼")).toEqual({ amount: null, description: "삼" });
+    expect(parseExpense("삼겹살")).toEqual({ amount: null, description: "삼겹살" });
+    expect(parseExpense("육개장")).toEqual({ amount: null, description: "육개장" });
+    expect(parseExpense("삼겹살 10000")).toEqual({ amount: 10_000, description: "삼겹살" });
+  });
 });
