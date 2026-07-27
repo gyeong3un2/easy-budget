@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import {
   getCurrentLedgerId,
   addIncomeSource, updateIncomeSource, deleteIncomeSource,
-  updateMyName, upsertBudget, upsertBudgetConfig,
+  updateMyName, upsertBudget, upsertBudgetConfig, getBudgetConfig,
 } from "../lib/api";
 import { useIncomeSources, useMyProfile, useIsOwner, useBudgets, useBudgetConfig, useCurrentLedgerId } from "../hooks/useLiveData";
 import { budgetForMonth } from "../lib/budget";
@@ -28,25 +28,43 @@ export default function Settings() {
   const now = new Date();
   const curBudget = budgetForMonth(budgets, now.getFullYear(), now.getMonth() + 1);
   const [budgetSheetOpen, setBudgetSheetOpen] = useState(false);
+  const [budgetBusy, setBudgetBusy] = useState(false);
 
   const applyAmount = async (amount: number) => {
-    if (!ledgerId) return;
-    const eff = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-    await upsertBudget(ledgerId, amount, eff);
-    if (!cfg.enabled) await upsertBudgetConfig(ledgerId, { enabled: true, warnPct: cfg.warnPct });
-    setBudgetSheetOpen(false);
+    if (!ledgerId || budgetBusy) return;
+    setBudgetBusy(true);
+    try {
+      const eff = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+      await upsertBudget(ledgerId, amount, eff);
+      const fresh = await getBudgetConfig(ledgerId);
+      await upsertBudgetConfig(ledgerId, { enabled: true, warnPct: fresh.warnPct });
+      setBudgetSheetOpen(false);
+    } finally {
+      setBudgetBusy(false);
+    }
   };
   const toggleEnabled = async () => {
-    if (!ledgerId) return;
-    if (!cfg.enabled) {
+    if (!ledgerId || budgetBusy) return;
+    const fresh = await getBudgetConfig(ledgerId);
+    if (!fresh.enabled) {
       if (curBudget == null) { setBudgetSheetOpen(true); return; }
-      await upsertBudgetConfig(ledgerId, { enabled: true, warnPct: cfg.warnPct });
-    } else {
-      await upsertBudgetConfig(ledgerId, { enabled: false, warnPct: cfg.warnPct });
+    }
+    setBudgetBusy(true);
+    try {
+      await upsertBudgetConfig(ledgerId, { enabled: !fresh.enabled, warnPct: fresh.warnPct });
+    } finally {
+      setBudgetBusy(false);
     }
   };
   const setWarn = async (p: number) => {
-    if (ledgerId) await upsertBudgetConfig(ledgerId, { enabled: cfg.enabled, warnPct: p });
+    if (!ledgerId || budgetBusy) return;
+    setBudgetBusy(true);
+    try {
+      const fresh = await getBudgetConfig(ledgerId);
+      await upsertBudgetConfig(ledgerId, { enabled: fresh.enabled, warnPct: p });
+    } finally {
+      setBudgetBusy(false);
+    }
   };
 
   async function saveSource(name: string, amount: number, day: number) {
@@ -83,6 +101,8 @@ export default function Settings() {
               <button
                 role="switch"
                 aria-checked={cfg.enabled}
+                aria-label="월 예산 사용"
+                disabled={budgetBusy}
                 onClick={toggleEnabled}
                 className={`w-11 h-6 rounded-full relative transition-colors ${cfg.enabled ? "bg-[color:var(--accent)]" : "bg-[color:var(--line)]"}`}
               >
@@ -101,6 +121,8 @@ export default function Settings() {
                   <div className="flex gap-1.5">
                     {[70, 80, 90].map((p) => (
                       <button key={p} onClick={() => setWarn(p)}
+                        aria-pressed={cfg.warnPct === p}
+                        disabled={budgetBusy}
                         className={`flex-1 py-1.5 rounded-full text-[12px] font-medium ${cfg.warnPct === p ? "bg-[color:var(--bg-accent)] text-[color:var(--accent)]" : "bg-[color:var(--line)] text-[color:var(--sub)]"}`}>
                         {p}%
                       </button>
