@@ -3,7 +3,7 @@ import { supabase } from "../lib/supabase";
 import { getCurrentLedgerId, setCurrentLedger, getLedger, ensureLedger, getMyProfile, getLedgerOrder, getCategoryOrder } from "../lib/api";
 import { orderLedgers, orderCategories } from "../lib/ledgerPrefs";
 import { uid as randomId } from "../lib/uid";
-import { Ledger, Transaction, Card, Category, LedgerMember, JoinRequest, IncomeSource, Subscription, Installment, LedgerRole } from "../types";
+import { Ledger, Transaction, Card, Category, LedgerMember, JoinRequest, IncomeSource, Subscription, Installment, LedgerRole, Budget, BudgetConfig } from "../types";
 
 export type LedgerMeta = { count: number; myRole?: LedgerRole; myNickname?: string; pending: number };
 
@@ -253,4 +253,13 @@ export function useSubscriptions() {
 export function useInstallments() {
   const id = useCurrentLedgerId();
   return useTable<Installment>("installments", id);
+}
+export function useBudgets() {
+  const id = useCurrentLedgerId();
+  return useTable<Budget>("budgets", id, "effectiveFrom");
+}
+export function useBudgetConfig(): BudgetConfig {
+  const id = useCurrentLedgerId();
+  const rows = useTable<BudgetConfig>("budgetConfig", id);
+  return rows[0] ?? { enabled: false, warnPct: 80 };
 }
