@@ -37,6 +37,19 @@ export interface IncomeKeyword {
   source: "default" | "user";
 }
 
+export interface Budget {
+  id?: string;
+  ledgerId?: string;
+  amount: number;
+  effectiveFrom: string; // "YYYY-MM"
+}
+
+export interface BudgetConfig {
+  ledgerId?: string;
+  enabled: boolean;
+  warnPct: number; // 기본 80
+}
+
 export interface Category {
   id?: string;
   ledgerId?: string;
