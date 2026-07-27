@@ -1,11 +1,13 @@
 import { useRef, useState } from "react";
-import { useTransactions, useCategories, useIncomeSources, useMembers, useCards } from "../hooks/useLiveData";
+import { useTransactions, useCategories, useIncomeSources, useMembers, useCards, useBudgets, useBudgetConfig } from "../hooks/useLiveData";
 import { dayTotals, monthlyTotal, monthlyIncomeSum } from "../lib/aggregate";
 import { abbrevKRW } from "../lib/format";
 import { catHex } from "../lib/categoryColor";
+import { budgetForMonth, budgetStatus } from "../lib/budget";
 import QuickAddSheet from "../components/QuickAddSheet";
 import TxDetailSheet from "../components/TxDetailSheet";
 import Header from "../components/Header";
+import BudgetBanner from "../components/BudgetBanner";
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 const iso = (y: number, m: number, d: number) =>
@@ -31,6 +33,13 @@ export default function Calendar() {
   const fixedIncome = incomeSources.reduce((sum, i) => sum + i.amount, 0);
   const monthIncome = fixedIncome + monthlyIncomeSum(txs, y, m);
   const monthExpense = monthlyTotal(txs, y, m);
+
+  const budgets = useBudgets();
+  const budgetCfg = useBudgetConfig();
+  const budget = budgetForMonth(budgets, y, m);
+  const spentThisMonth = monthExpense;
+  const bStatus = budgetCfg.enabled && budget != null ? budgetStatus(spentThisMonth, budget, budgetCfg.warnPct) : "ok";
+  const bPct = budget && budget > 0 ? Math.round((spentThisMonth / budget) * 100) : 0;
 
   const firstWeekday = new Date(y, m - 1, 1).getDay();
   const daysInMonth = new Date(y, m, 0).getDate();
@@ -72,6 +81,10 @@ export default function Calendar() {
         }
       />
       <div className="p-4 space-y-3">
+        {budgetCfg.enabled && budget != null && bStatus !== "ok" && (
+          <BudgetBanner status={bStatus} overBy={Math.max(0, spentThisMonth - budget)} pct={bPct} />
+        )}
+
         {/* 요약 2박스 */}
         <div className="grid grid-cols-2 gap-2.5 anim-enter">
           <div className="bg-[color:var(--card)] border border-[color:var(--line)] rounded-2xl p-3.5 shadow-card">
