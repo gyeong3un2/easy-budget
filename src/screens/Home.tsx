@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useTransactions, useCurrentLedger, useCategories, useIncomeSources, useCards, useSubscriptions, useInstallments, useMembers, useMyMembership, useBudgets, useBudgetConfig } from "../hooks/useLiveData";
 import { monthlyTotal, monthlyIncomeSum } from "../lib/aggregate";
 import { fixedTotalForMonth } from "../lib/subscriptions";
-import { isInstallmentChargedIn } from "../lib/installments";
+import { installmentMonthTotal } from "../lib/installments";
 import { upcomingCardAlerts } from "../lib/billing";
 import { catHex } from "../lib/categoryColor";
 import { budgetForMonth, budgetStatus, pacePosition, dailyAllowance, projectedTotal } from "../lib/budget";
@@ -48,7 +48,7 @@ export default function Home() {
   const subscriptions = useSubscriptions();
   const subsThisMonth = fixedTotalForMonth(subscriptions, y, m);
   const installments = useInstallments();
-  const instThisMonth = installments.filter((it) => isInstallmentChargedIn(it.startDate, it.months, y, m)).reduce((s, it) => s + it.monthlyAmount, 0);
+  const instThisMonth = installmentMonthTotal(installments, txs, y, m);
   const prev = monthlyTotal(txs, m === 1 ? y - 1 : y, m === 1 ? 12 : m - 1);
   const pct = prev > 0 ? Math.round(((spent - prev) / prev) * 100) : 0;
   const recent = txs.slice(0, 5);

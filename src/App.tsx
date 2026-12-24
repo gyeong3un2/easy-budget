@@ -30,7 +30,7 @@ export default function App() {
   useEffect(() => { syncLedgersToWidget(ledgers); }, [ledgers]);
   useApprovedJoinRedirect();
   const gate = useLedgerGate(session?.user?.id);
-  useEffect(() => { if (gate.id) { catchUpInstallments(gate.id); catchUpSubscriptions(gate.id); } }, [gate.id]);
+  useEffect(() => { if (gate.id) { catchUpInstallments(gate.id).catch((e) => console.error("할부 보충 실패", e)); catchUpSubscriptions(gate.id); } }, [gate.id]);
   if (loading) return <div className="min-h-dvh" />;
   if (!session || recovery) return <Login />;
   if (!gate.ready) return <div className="min-h-dvh" />;

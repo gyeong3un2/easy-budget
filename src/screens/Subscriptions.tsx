@@ -1,14 +1,17 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   addSubscription, updateSubscription, deleteSubscription, catchUpSubscriptions,
   getCurrentLedgerId, registerInstallment, updateInstallment, deleteInstallment,
+  loadInstallment, deleteInstallmentWithRecords,
 } from "../lib/api";
-import { useSubscriptions, useCurrentLedgerId, useCards, useIsOwner, useCategories, useInstallments } from "../hooks/useLiveData";
+import { useSubscriptions, useCurrentLedgerId, useCards, useIsOwner, useCategories, useInstallments, useTransactions } from "../hooks/useLiveData";
 import { fixedTotalForMonth, subscriptionScheduleLabel, chargedInMonth } from "../lib/subscriptions";
-import { installmentPaidCount, isInstallmentChargedIn } from "../lib/installments";
+import { installmentEditNotices, installmentMonthTotal, installmentPaidCount, planInstallmentEdit } from "../lib/installments";
+import { errorMessage, UserError } from "../lib/errors";
+import { uuid } from "../lib/uid";
 import { catHex } from "../lib/categoryColor";
-import { Installment } from "../types";
+import { Installment, Transaction } from "../types";
 import AnimatedNumber from "../components/AnimatedNumber";
 import SubscriptionEditSheet from "../components/SubscriptionEditSheet";
 import InstallmentEditSheet from "../components/InstallmentEditSheet";
@@ -28,13 +31,28 @@ export default function Subscriptions() {
   const catOf = (n?: string) => categories.find((c) => c.name === n);
   const isOwner = useIsOwner();
   const [subEditing, setSubEditing] = useState<SubEditing>(null);
-  const [instEditing, setInstEditing] = useState<Installment | "new" | null>(null);
+  const [instEditing, setInstEditing] = useState<{ newId: string } | { inst: Installment; records: Transaction[] } | null>(null);
+  const txs = useTransactions();
+  const loc = useLocation();
+
+  // 기록된 회차까지 서버에서 새로 읽은 뒤 수정 시트를 연다(총액·지워질 건수가 정확해야 하므로).
+  async function openInstallment(id: string) {
+    try { setInstEditing(await loadInstallment(id)); }
+    catch (e) { window.alert(errorMessage(e)); }
+  }
+  // 회차 거래 상세의 "할부 관리"로 들어온 경우 해당 할부를 바로 연다(1회).
+  const linkedId = (loc.state as { installmentId?: string } | null)?.installmentId;
+  useEffect(() => {
+    if (!linkedId) return;
+    nav(".", { replace: true, state: null });
+    openInstallment(linkedId);
+  }, [linkedId]);
 
   const now = new Date();
   const y = now.getFullYear();
   const m = now.getMonth() + 1;
   const subThisMonth = fixedTotalForMonth(subs, y, m);
-  const instThisMonth = insts.filter((it) => isInstallmentChargedIn(it.startDate, it.months, y, m)).reduce((s, it) => s + it.monthlyAmount, 0);
+  const instThisMonth = installmentMonthTotal(insts, txs, y, m);
   const today = `${y}-${pad(m)}-${pad(now.getDate())}`;
 
   return (
@@ -86,11 +104,9 @@ export default function Subscriptions() {
         <div className="bg-[color:var(--card)] border border-[color:var(--line)] rounded-[18px] p-4 shadow-card anim-enter" style={{ animationDelay: "120ms" }}>
           <div className="flex items-center justify-between mb-1.5">
             <p className="text-[12.5px] text-[color:var(--sub)]">할부{insts.length ? ` · ${insts.length}건` : ""}{instThisMonth > 0 ? ` · 이번 달 ${instThisMonth.toLocaleString()}` : ""}</p>
-            {isOwner && (
-              <button className="text-[12.5px] font-semibold text-[color:var(--accent)] flex items-center gap-1" onClick={() => setInstEditing("new")}>
-                <i className="ti ti-plus text-sm" aria-hidden="true" /> 추가
-              </button>
-            )}
+            <button className="text-[12.5px] font-semibold text-[color:var(--accent)] flex items-center gap-1" onClick={() => setInstEditing({ newId: uuid() })}>
+              <i className="ti ti-plus text-sm" aria-hidden="true" /> 추가
+            </button>
           </div>
           {insts.length === 0 && <p className="text-sm text-[color:var(--faint)] py-3">할부를 추가하면 매월 지출로 자동 기록돼요.</p>}
           {insts.map((it) => {
@@ -99,8 +115,8 @@ export default function Subscriptions() {
             const c = catOf(it.category);
             const hex = catHex(c?.color);
             return (
-              <button key={it.id} disabled={!isOwner} onClick={() => setInstEditing(it)}
-                className={`w-full py-2.5 text-left ${isOwner ? "active:scale-[0.98] transition-transform" : ""}`}>
+              <button key={it.id} onClick={() => openInstallment(it.id!)}
+                className="w-full py-2.5 text-left active:scale-[0.98] transition-transform">
                 <div className="flex items-center gap-3">
                   <span className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ background: `color-mix(in srgb, ${hex} 16%, transparent)`, color: hex }}>
                     <i className={`ti ti-${c?.icon ?? "calendar-repeat"} text-lg`} aria-hidden="true" />
@@ -110,7 +126,7 @@ export default function Subscriptions() {
                     <p className="text-[11.5px] text-[color:var(--faint)] truncate">{paid}/{it.months}개월{cardName(it.cardId) && ` · ${cardName(it.cardId)}`}</p>
                   </div>
                   <span className="text-sm font-bold tabular-nums">{it.monthlyAmount.toLocaleString()}</span>
-                  {isOwner && <i className="ti ti-chevron-right text-[color:var(--faint)] text-base shrink-0" aria-hidden="true" />}
+                  <i className="ti ti-chevron-right text-[color:var(--faint)] text-base shrink-0" aria-hidden="true" />
                 </div>
                 <div className="h-1.5 bg-[color:var(--chip)] rounded-full overflow-hidden mt-2 ml-12">
                   <div className="h-full rounded-full transition-all" style={{ width: `${Math.round((paid / it.months) * 100)}%`, background: hex }} />
@@ -141,25 +157,44 @@ export default function Subscriptions() {
         />
       )}
 
-      {instEditing && (
+      {instEditing && ("newId" in instEditing ? (
         <InstallmentEditSheet
-          title={instEditing === "new" ? "할부 추가" : "할부 수정"}
-          initial={instEditing === "new" ? undefined : {
-            name: instEditing.name, total: instEditing.monthlyAmount * instEditing.months,
-            months: instEditing.months, startDate: instEditing.startDate, category: instEditing.category, cardId: instEditing.cardId,
-          }}
           onClose={() => setInstEditing(null)}
-          onDelete={instEditing !== "new" ? () => { if (confirm(`'${instEditing.name}' 할부를 취소할까요? 이미 기록된 지출은 그대로 남아요.`)) { deleteInstallment(instEditing.id!); setInstEditing(null); } } : undefined}
           onSave={async (f) => {
             const l = getCurrentLedgerId();
-            if (l) {
-              if (instEditing === "new") await registerInstallment({ ledgerId: l, ...f });
-              else await updateInstallment(instEditing.id!, { ledgerId: l, ...f });
-            }
+            if (l) await registerInstallment({ id: instEditing.newId, ledgerId: l, ...f });
             setInstEditing(null);
           }}
         />
-      )}
+      ) : (
+        <InstallmentEditSheet
+          title="할부 수정"
+          editing={instEditing}
+          onClose={() => setInstEditing(null)}
+          onStop={async () => {
+            if (!confirm(`'${instEditing.inst.name}' 할부를 앞으로만 중단할까요? 이미 기록된 지출은 그대로 남아요.`)) return;
+            await deleteInstallment(instEditing.inst.id!);
+            setInstEditing(null);
+          }}
+          onDeleteAll={async () => {
+            const { inst, records } = await loadInstallment(instEditing.inst.id!);
+            const sum = records.reduce((s, r) => s + r.amount, 0);
+            if (!confirm(`'${inst.name}' 할부와 기록된 지출 ${records.length}건(합계 ${sum.toLocaleString()}원)을 모두 삭제할까요? 되돌릴 수 없어요.`)) return;
+            await deleteInstallmentWithRecords(inst.id!, { count: records.length, sum });
+            setInstEditing(null);
+          }}
+          onSave={async (f, opts) => {
+            // 시트를 연 뒤 기록이 늘었을 수 있어 최신 상태로 계획을 다시 세운다.
+            const { inst, records } = await loadInstallment(instEditing.inst.id!);
+            const plan = planInstallmentEdit(inst, records, f, opts);
+            if (plan.error) throw new UserError(plan.error);
+            const notices = installmentEditNotices(plan);
+            if (notices.length && !confirm(`${notices.join("\n")}\n저장할까요?`)) return;
+            await updateInstallment(inst, f, plan);
+            setInstEditing(null);
+          }}
+        />
+      ))}
     </>
   );
 }

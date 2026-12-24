@@ -5,6 +5,8 @@ import { categorize } from "../lib/categorizer";
 import { detectIncome } from "../lib/incomeDetect";
 import { addTransaction, getRules, getIncomeKeywords, getCurrentLedgerId, getDefaultCard, registerInstallment, addCategory } from "../lib/api";
 import { useCategories, useLedgers } from "../hooks/useLiveData";
+import { useSubmit } from "../hooks/useSubmit";
+import { uuid } from "../lib/uid";
 import { useTxFormMeta } from "../hooks/useTxFormMeta";
 import { CategoryRule, IncomeKeyword, TxKind } from "../types";
 import { catHex } from "../lib/categoryColor";
@@ -33,6 +35,8 @@ export default function QuickAddSheet({ onClose, initialDate, initialText, initi
   const [installmentOn, setInstallmentOn] = useState(false);
   const [months, setMonths] = useState(3);
   const [catAdd, setCatAdd] = useState(false);
+  const [saveId] = useState(uuid); // 시트를 연 1회 = 등록 1건. 재시도에도 같은 id를 쓴다.
+  const { busy, error, run } = useSubmit();
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => { inputRef.current?.focus(); }, []);
@@ -71,11 +75,12 @@ export default function QuickAddSheet({ onClose, initialDate, initialText, initi
     if (parsed.amount == null || parsed.amount <= 0) return;
     if (!ledgerId) return;
     if (!isIncome && installmentOn && months >= 2) {
-      await registerInstallment({ ledgerId, name: parsed.description, total: parsed.amount, months, startDate: date, category, cardId });
+      await registerInstallment({ id: saveId, ledgerId, name: parsed.description, total: parsed.amount, months, startDate: date, category, cardId });
       onClose();
       return;
     }
     await addTransaction({
+      id: saveId,
       ledgerId,
       kind,
       amount: parsed.amount,
@@ -111,7 +116,8 @@ export default function QuickAddSheet({ onClose, initialDate, initialText, initi
         <input autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} ref={inputRef} value={text} onChange={(e) => { setText(e.target.value); setOverride(null); }}
           placeholder={isIncome ? "예: 급여 300만" : "예: 스타벅스 5000"}
           className="w-full px-4 py-3 bg-[color:var(--chip)] border border-[color:var(--line)] rounded-2xl text-[16px] outline-none focus:border-[color:var(--accent)]" />
-        <button onClick={save} disabled={!parsed.amount}
+        {error && <p role="alert" className="text-xs text-red-500 text-center mt-2">{error}</p>}
+        <button onClick={() => run(save)} disabled={busy || !parsed.amount}
           className="w-full flex items-center justify-center gap-1.5 bg-[color:var(--accent)] disabled:opacity-40 text-white rounded-2xl py-3.5 text-[15px] font-bold mt-2.5 shadow-[0_10px_20px_-8px_var(--accent)]">
           {!isIncome && installmentOn ? `${months}개월 할부 등록` : "저장"}
         </button>

@@ -2,7 +2,8 @@ import { supabase } from "./supabase";
 import { Transaction, CategoryRule, IncomeKeyword, Ledger, Card, LedgerMember, JoinRequest, Category, IncomeSource, Subscription, Installment, Budget, BudgetConfig } from "../types";
 import { DEFAULT_RULES, DEFAULT_CATEGORIES, DEFAULT_INCOME_KEYWORDS } from "./defaults";
 import { pickLedgerId } from "./ledgerPrefs";
-import { dueInstallmentSeqs, installmentChargeDate } from "./installments";
+import { dueInstallmentSeqs, installmentChargeDate, planInstallmentEdit, InstallmentForm, InstallmentEditPlan } from "./installments";
+import { UserError } from "./errors";
 import { chargedInMonth, subscriptionChargeDate } from "./subscriptions";
 
 const CUR_KEY = "sb.currentLedgerId";
@@ -108,14 +109,35 @@ export async function listTransactions(ledgerId: string): Promise<Transaction[]>
     .eq("ledgerId", ledgerId).order("date", { ascending: false });
   return data ?? [];
 }
-export async function addTransaction(t: Omit<Transaction, "id" | "createdAt">) {
-  await supabase.from("transactions").insert(t); touch();
+// id를 넘기면 같은 id로 다시 저장해도 1건만 남는다(응답 유실 후 재시도 대비).
+export async function addTransaction(t: Omit<Transaction, "createdAt">) {
+  const { error } = await supabase.from("transactions").insert(t);
+  if (error?.code === "23505" && t.id) {
+    // 앞선 시도가 이미 저장됨 → 그 사이 고친 내용만 맞춘다. (undefined는 전송에서 빠지므로 null로)
+    const { id, ...rest } = t;
+    await updateTransaction(id!, { ...rest, cardId: t.cardId ?? null, settlement: t.settlement ?? null } as unknown as Partial<Transaction>);
+    return;
+  }
+  if (error) throw error;
+  touch();
 }
+// RLS로 거부되면 오류 없이 0건이 되므로 결과 건수까지 확인한다.
 export async function updateTransaction(id: string, patch: Partial<Transaction>) {
-  await supabase.from("transactions").update(patch).eq("id", id); touch();
+  const { data, error } = await supabase.from("transactions").update(patch).eq("id", id).select("id");
+  if (error) throw error;
+  touch();
+  if (!data?.length) throw new UserError("수정할 권한이 없거나 이미 삭제된 내역이에요.");
 }
 export async function deleteTransaction(id: string) {
-  await supabase.from("transactions").delete().eq("id", id); touch();
+  const { data, error } = await supabase.from("transactions").delete().eq("id", id).select("id");
+  if (error) throw error;
+  if (!data?.length) {
+    // 이미 지워졌으면 성공, 남아 있으면 권한 거부.
+    const still = await supabase.from("transactions").select("id").eq("id", id);
+    if (still.error) throw still.error;
+    if (still.data?.length) throw new UserError("삭제할 권한이 없어요.");
+  }
+  touch();
 }
 
 // --- rules (per ledger) ---
@@ -325,22 +347,48 @@ export async function getMyMemberId(ledgerId: string): Promise<string | undefine
 }
 
 export async function listInstallments(ledgerId: string): Promise<Installment[]> {
-  const { data } = await supabase.from("installments").select("*").eq("ledgerId", ledgerId);
+  const { data, error } = await supabase.from("installments").select("*").eq("ledgerId", ledgerId);
+  if (error) throw error;
   return data ?? [];
 }
+// 할부 원본과 연결된 회차 거래를 서버에서 새로 읽는다(수정·삭제 확인창의 건수·합계 기준).
+export async function loadInstallment(id: string): Promise<{ inst: Installment; records: Transaction[] }> {
+  const { data: inst, error } = await supabase.from("installments").select("*").eq("id", id).maybeSingle();
+  if (error) throw error;
+  if (!inst) { touch(); throw new Error("installment_not_found"); }
+  const tx = await supabase.from("transactions").select("*").eq("installmentId", id).eq("ledgerId", inst.ledgerId);
+  if (tx.error) throw tx.error;
+  return { inst: inst as Installment, records: (tx.data ?? []) as Transaction[] };
+}
+// 앞으로만 중단: 원본만 지운다. 기록된 거래는 연결이 끊긴 일반 지출로 남는다(FK on delete set null).
 export async function deleteInstallment(id: string) {
-  await supabase.from("installments").delete().eq("id", id); touch();
+  const { error } = await supabase.from("installments").delete().eq("id", id);
+  if (error) throw error;
+  touch();
+}
+// 기록까지 전부 삭제: DB 함수 1회(트랜잭션)로 처리해 일부만 지워지지 않는다.
+export async function deleteInstallmentWithRecords(id: string, expected: { count: number; sum: number }) {
+  const { error } = await supabase.rpc("delete_installment_with_records", {
+    p_id: id, p_expected_count: expected.count, p_expected_sum: expected.sum,
+  });
+  touch();
+  if (error) throw error;
 }
 
-// 할부 수정: installment 갱신 + 기존 생성 거래를 지우고 새 값으로 재생성(할부=원본, 거래=파생).
-export async function updateInstallment(id: string, f: {
-  ledgerId: string; name: string; total: number; months: number; startDate: string; category: string; cardId?: string;
-}): Promise<void> {
-  const monthlyAmount = Math.round(f.total / f.months);
-  await supabase.from("installments").update({ name: f.name, monthlyAmount, months: f.months, startDate: f.startDate, category: f.category, cardId: f.cardId ?? null }).eq("id", id);
-  await supabase.from("transactions").delete().eq("installmentId", id);
-  await catchUpInstallments(f.ledgerId);
+// 할부 수정: 있는 거래를 필요한 부분만 고치고(DB 함수 1회), 새로 생긴 회차만 보충한다.
+export async function updateInstallment(inst: Installment, f: InstallmentForm, plan: InstallmentEditPlan): Promise<void> {
+  const { error } = await supabase.rpc("update_installment_with_records", {
+    p_id: inst.id, p_name: f.name, p_category: f.category, p_months: f.months, p_start_date: f.startDate,
+    p_monthly: plan.monthly, p_card_id: f.cardId ?? null, p_amount_all: plan.amountAll, p_card_all: plan.cardAll,
+    p_expected_count: plan.recordedCount, p_expected_sum: plan.recordedSum,
+  });
   touch();
+  if (error) throw error;
+  await catchUpAfterSave(inst.ledgerId);
+}
+async function catchUpAfterSave(ledgerId: string) {
+  try { await catchUpInstallments(ledgerId); }
+  catch { throw new UserError("할부는 저장됐지만 회차 기록을 만들지 못했어요. 다시 저장해 주세요."); }
 }
 
 // 부팅/등록 시: 모든 할부의 밀린 회차 거래를 멱등 생성.
@@ -352,8 +400,10 @@ export async function catchUpInstallments(ledgerId: string): Promise<void> {
   const createdBy = await getMyMemberId(ledgerId);
   const cards = await listCards(ledgerId);
   const isCredit = (id?: string) => cards.find((c) => c.id === id)?.type === "credit";
-  const { data } = await supabase.from("transactions")
+  // 조회 실패를 "기록 없음"으로 보면 전 회차가 중복 생성되므로 반드시 중단한다.
+  const { data, error } = await supabase.from("transactions")
     .select("installmentId,installmentSeq").eq("ledgerId", ledgerId).not("installmentId", "is", null);
+  if (error) throw error;
   const bySeq = new Map<string, number[]>();
   for (const r of (data ?? []) as { installmentId: string; installmentSeq: number }[]) {
     const arr = bySeq.get(r.installmentId) ?? [];
@@ -373,18 +423,31 @@ export async function catchUpInstallments(ledgerId: string): Promise<void> {
       });
     }
   }
-  if (rows.length) { await supabase.from("transactions").insert(rows); touch(); }
+  if (rows.length) {
+    const { error: insertError } = await supabase.from("transactions").insert(rows);
+    if (insertError) throw insertError;
+    touch();
+  }
 }
 
 // 할부 등록: installment 저장 + 즉시 밀린 회차 보충.
-export async function registerInstallment(f: {
-  ledgerId: string; name: string; total: number; months: number; startDate: string; category: string; cardId?: string;
-}): Promise<string> {
+// id는 등록 1회마다 클라이언트가 만든다. 같은 id로 다시 저장하면 원본은 1건으로 유지된다.
+export async function registerInstallment(f: InstallmentForm & { id: string; ledgerId: string }): Promise<string> {
   const monthlyAmount = Math.round(f.total / f.months);
-  const { data } = await supabase.from("installments")
-    .insert({ ledgerId: f.ledgerId, name: f.name, monthlyAmount, months: f.months, startDate: f.startDate, category: f.category, cardId: f.cardId ?? null })
-    .select("id").single();
-  const id = (data as { id: string }).id;
-  await catchUpInstallments(f.ledgerId);
-  return id;
+  const { error } = await supabase.from("installments")
+    .insert({ id: f.id, ledgerId: f.ledgerId, name: f.name, monthlyAmount, months: f.months, startDate: f.startDate, category: f.category, cardId: f.cardId ?? null });
+  if (error && error.code !== "23505") throw error;
+  touch(); // 첫 결제일이 미래라 만들 회차가 없어도 목록에 바로 보이게
+  if (error) {
+    // 앞선 시도가 이미 저장됨. 그 사이 입력을 고쳤으면 그 내용으로 맞춘다.
+    const { inst, records } = await loadInstallment(f.id);
+    if (inst.ledgerId !== f.ledgerId) throw new UserError("이 할부는 이미 다른 가계부에 등록됐어요. 고정 지출에서 확인해 주세요.");
+    const plan = planInstallmentEdit(inst, records, f, { amountTouched: monthlyAmount !== inst.monthlyAmount, amountScope: "all", cardScope: "all" });
+    if (plan.amountChanged || plan.cardChanged || plan.monthsChanged || plan.startChanged || f.name !== inst.name || f.category !== inst.category) {
+      await updateInstallment(inst, f, plan);
+      return f.id;
+    }
+  }
+  await catchUpAfterSave(f.ledgerId);
+  return f.id;
 }

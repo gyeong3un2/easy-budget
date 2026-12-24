@@ -60,3 +60,34 @@ describe("QuickAddSheet initialText", () => {
     expect(screen.getByText("수입")).toBeInTheDocument();           // kindTouched=true → 그대로 수입
   });
 });
+
+describe("QuickAddSheet 저장 잠금·재시도", () => {
+  const setup = async (fn: "addTransaction" | "registerInstallment") => {
+    const api = await import("../lib/api");
+    const mock = vi.mocked(api[fn]) as ReturnType<typeof vi.fn>;
+    mock.mockReset();
+    mock.mockRejectedValueOnce({ message: "fetch failed" });
+    const onClose = vi.fn();
+    render(<QuickAddSheet initialText="냉장고 90000" onClose={onClose} />);
+    return { mock, onClose };
+  };
+  const tapTwiceThenRetry = async (label: string, mock: ReturnType<typeof vi.fn>, onClose: ReturnType<typeof vi.fn>) => {
+    fireEvent.click(screen.getByText(label)); fireEvent.click(screen.getByText(label));
+    expect(await screen.findByRole("alert")).toHaveTextContent("처리하지 못했어요");
+    expect(mock).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText(label));
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(mock.mock.calls[1][0].id).toBe(mock.mock.calls[0][0].id);
+  };
+  test("일반 결제: 연속 탭 1회, 실패 표시, 같은 id로 재시도", async () => {
+    const { mock, onClose } = await setup("addTransaction");
+    await tapTwiceThenRetry("저장", mock, onClose);
+  });
+  test("할부 등록: 연속 탭 1회, 실패 표시, 같은 id로 재시도", async () => {
+    const { mock, onClose } = await setup("registerInstallment");
+    fireEvent.click(screen.getByText("냉장고"));
+    fireEvent.click(screen.getByText("할부").parentElement!.querySelector("button")!);
+    await tapTwiceThenRetry("3개월 할부 등록", mock, onClose);
+  });
+});
