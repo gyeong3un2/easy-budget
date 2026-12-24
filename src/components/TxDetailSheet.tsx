@@ -1,9 +1,12 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import BottomSheet from "./BottomSheet";
 import { useCategories, useCards, useMembers, useMyMembership } from "../hooks/useLiveData";
-import { deleteTransaction } from "../lib/api";
+import { useSubmit } from "../hooks/useSubmit";
+import { deleteTransaction, updateTransaction } from "../lib/api";
 import { Transaction, Settlement } from "../types";
 import { catHex } from "../lib/categoryColor";
+import ChipSelect from "./ChipSelect";
 import TxEditSheet from "./TxEditSheet";
 
 const SETTLE_LABEL: Record<Settlement, string> = { pending: "결제 예정", prefunded: "넣어둠", paid: "선결제" };
@@ -12,6 +15,11 @@ const SETTLE_DOT: Record<Settlement, string> = { pending: "bg-neutral-300", pref
 // 내역을 탭하면 먼저 읽기전용 상세를 보여주고, '수정'을 눌러야 편집(TxEditSheet)으로 넘어간다.
 export default function TxDetailSheet({ tx, onClose }: { tx: Transaction; onClose: () => void }) {
   const [editing, setEditing] = useState(false);
+  const nav = useNavigate();
+  const { busy, error, run } = useSubmit();
+  // 할부 회차: 삭제·수정은 원본(고정 지출의 할부)에서만. 여기선 함께한 사람만 고친다.
+  const isInstallment = !!tx.installmentId;
+  const [whoIds, setWhoIds] = useState<string[] | null>(null); // null이면 보기 모드
   const categories = useCategories();
   const cards = useCards();
   const members = useMembers();
@@ -33,9 +41,14 @@ export default function TxDetailSheet({ tx, onClose }: { tx: Transaction; onClos
 
   async function remove() {
     if (!confirm("이 내역을 삭제할까요?")) return;
-    await deleteTransaction(tx.id!);
-    onClose();
+    await run(async () => { await deleteTransaction(tx.id!); onClose(); });
   }
+
+  const saveWho = () => run(async () => {
+    await updateTransaction(tx.id!, { participantMemberIds: whoIds ?? [] });
+    onClose();
+  });
+  const manageInstallment = () => { onClose(); nav("/subscriptions", { state: { installmentId: tx.installmentId } }); };
 
   const Row = ({ label, children }: { label: string; children: React.ReactNode }) => (
     <div className="flex items-center justify-between gap-3 py-3 text-sm border-t border-[color:var(--line)] first:border-t-0">
@@ -74,10 +87,39 @@ export default function TxDetailSheet({ tx, onClose }: { tx: Transaction; onClos
           )}
         </div>
 
-        {canEdit ? (
+        {whoIds && (
+          <div className="mb-4">
+            <p className="text-[11px] text-[color:var(--sub)] mb-1">함께한 사람</p>
+            <ChipSelect options={members.map((m) => ({ id: m.id!, label: m.id === me?.id ? "나" : m.nickname }))}
+              isActive={(id) => whoIds.includes(id)}
+              onPick={(id) => setWhoIds(whoIds.includes(id) ? whoIds.filter((x) => x !== id) : [...whoIds, id])} />
+          </div>
+        )}
+
+        {error && <p role="alert" className="text-xs text-red-500 text-center mb-2">{error}</p>}
+
+        {isInstallment ? (
           <div className="flex gap-2">
-            <button onClick={remove}
-              className="flex items-center justify-center gap-1.5 px-4 rounded-xl py-3 text-sm font-medium text-red-500 bg-red-50">
+            {me && (whoIds ? (
+              <button onClick={saveWho} disabled={busy}
+                className="flex-1 flex items-center justify-center gap-1.5 bg-[color:var(--accent)] disabled:opacity-40 text-white rounded-xl py-3 text-sm font-medium">
+                <i className="ti ti-check text-lg" aria-hidden="true" /> 저장
+              </button>
+            ) : (
+              <button onClick={() => setWhoIds(tx.participantMemberIds ?? [])}
+                className="px-4 rounded-xl py-3 text-sm font-medium text-[color:var(--sub)] bg-[color:var(--chip)]">함께한 사람 수정</button>
+            ))}
+            {!whoIds && (
+              <button onClick={manageInstallment}
+                className="flex-1 flex items-center justify-center gap-1.5 bg-[color:var(--accent)] text-white rounded-xl py-3 text-sm font-medium">
+                <i className="ti ti-calendar-repeat text-lg" aria-hidden="true" /> 할부 관리
+              </button>
+            )}
+          </div>
+        ) : canEdit ? (
+          <div className="flex gap-2">
+            <button onClick={remove} disabled={busy}
+              className="disabled:opacity-40 flex items-center justify-center gap-1.5 px-4 rounded-xl py-3 text-sm font-medium text-red-500 bg-red-50">
               <i className="ti ti-trash text-lg" aria-hidden="true" /> 삭제
             </button>
             <button onClick={() => setEditing(true)}
