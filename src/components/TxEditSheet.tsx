@@ -3,6 +3,7 @@ import BottomSheet from "./BottomSheet";
 import { useCategories } from "../hooks/useLiveData";
 import { useTxFormMeta } from "../hooks/useTxFormMeta";
 import { updateTransaction } from "../lib/api";
+import { useSubmit } from "../hooks/useSubmit";
 import { buildTxEditFields } from "../lib/buildTxEditFields";
 import { Transaction, TxKind } from "../types";
 import CommaInput from "./CommaInput";
@@ -20,6 +21,7 @@ export default function TxEditSheet({ tx, onClose }: { tx: Transaction; onClose:
   const [date, setDate] = useState(tx.date);
   const [cardId, setCardId] = useState<string | undefined>(tx.cardId);
   const [participantIds, setParticipantIds] = useState<string[]>(tx.participantMemberIds ?? []);
+  const { busy, error, run } = useSubmit();
   const isIncome = kind === "income";
 
   async function save() {
@@ -28,19 +30,21 @@ export default function TxEditSheet({ tx, onClose }: { tx: Transaction; onClose:
       kind, amount, description, category, date, cardId, participantIds,
       cards, prevSettlement: tx.settlement,
     });
-    await updateTransaction(tx.id!, fields);
-    onClose();
+    await run(async () => { await updateTransaction(tx.id!, fields); onClose(); });
   }
 
   return (
     <BottomSheet onClose={onClose} footer={
+      <>
+      {error && <p role="alert" className="text-xs text-red-500 text-center mb-2">{error}</p>}
       <div className="flex gap-2">
         <button onClick={onClose} className="px-4 rounded-xl py-3 text-sm font-medium text-[color:var(--sub)] bg-[color:var(--chip)]">취소</button>
-        <button onClick={save} disabled={amount <= 0}
+        <button onClick={save} disabled={busy || amount <= 0}
           className="flex-1 flex items-center justify-center gap-1.5 bg-[color:var(--accent)] disabled:opacity-40 text-white rounded-xl py-3 text-sm font-medium">
           <i className="ti ti-check text-lg" aria-hidden="true" /> 저장
         </button>
       </div>
+      </>
     }>
         <p className="text-center text-sm font-medium mb-2.5">내역 수정</p>
 

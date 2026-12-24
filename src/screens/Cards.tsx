@@ -5,6 +5,7 @@ import { updateTransaction, addCard, updateCard, deleteCard, getCurrentLedgerId 
 import { cardBill } from "../lib/billing";
 import { Card, Settlement, Transaction } from "../types";
 import Header from "../components/Header";
+import { errorMessage } from "../lib/errors";
 import TxDetailSheet from "../components/TxDetailSheet";
 import SlideToggle from "../components/SlideToggle";
 
@@ -252,7 +253,7 @@ function CardItem({ card: c, txs, today, onDetail, canEdit }: { card: Card; txs:
                         <span className={`w-2 h-2 rounded-full shrink-0 ${SETTLE_DOT[s]}`} />
                         <button className="flex-1 text-left min-w-0 truncate" onClick={() => onDetail(t)}>{t.date.slice(5)} {t.description || t.category}</button>
                         <span className="font-medium">{t.amount.toLocaleString()}</span>
-                        <select value={s} onChange={(e) => updateTransaction(t.id!, { settlement: e.target.value as Settlement })}
+                        <select value={s} onChange={(e) => updateTransaction(t.id!, { settlement: e.target.value as Settlement }).catch((err) => window.alert(errorMessage(err)))}
                           className="text-[11px] border border-[color:var(--line)] rounded px-1 py-0.5 text-[color:var(--sub)]">
                           {(["pending", "prefunded", "paid"] as Settlement[]).map((v) => <option key={v} value={v}>{SETTLE_LABEL[v]}</option>)}
                         </select>
