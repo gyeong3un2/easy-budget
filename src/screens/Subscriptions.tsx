@@ -79,10 +79,11 @@ export default function Subscriptions() {
       <Header title="고정 지출" onBack={() => nav(-1)} />
       <div className="p-4 space-y-3">
         <div className="text-center pt-3 pb-2 anim-enter">
-          <p className="text-[13px] text-[color:var(--sub)]">이번 달 고정 · 구독</p>
+          <p className="text-[13px] text-[color:var(--sub)]">이번 달 고정 지출</p>
           <p className="text-[40px] font-extrabold tracking-tight leading-none mt-1.5 tabular-nums">
-            <AnimatedNumber value={subThisMonth} /><span className="text-lg font-semibold text-[color:var(--sub)]">원</span>
+            <AnimatedNumber value={subThisMonth + instThisMonth} /><span className="text-lg font-semibold text-[color:var(--sub)]">원</span>
           </p>
+          <p className="text-[13px] text-[color:var(--sub)] mt-1.5 tabular-nums">구독 {subThisMonth.toLocaleString()}원 · 할부 {instThisMonth.toLocaleString()}원</p>
         </div>
 
         {/* 매월 반복(구독) */}
@@ -122,7 +123,7 @@ export default function Subscriptions() {
         {/* 할부 */}
         <div className="bg-[color:var(--card)] border border-[color:var(--line)] rounded-[18px] p-4 shadow-card anim-enter" style={{ animationDelay: "120ms" }}>
           <div className="flex items-center justify-between mb-1.5">
-            <p className="text-[12.5px] text-[color:var(--sub)]">할부{insts.length ? ` · ${insts.length}건` : ""}{instThisMonth > 0 ? ` · 이번 달 ${instThisMonth.toLocaleString()}` : ""}</p>
+            <p className="text-[12.5px] text-[color:var(--sub)]">할부{insts.length ? ` · ${insts.length}건` : ""}</p>
             <button className="text-[12.5px] font-semibold text-[color:var(--accent)] flex items-center gap-1" onClick={openNew}>
               <i className="ti ti-plus text-sm" aria-hidden="true" /> 추가
             </button>
