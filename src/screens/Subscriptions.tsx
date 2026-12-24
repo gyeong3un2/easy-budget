@@ -2,12 +2,12 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   addSubscription, updateSubscription, deleteSubscription, catchUpSubscriptions,
-  getCurrentLedgerId, registerInstallment, updateInstallment, deleteInstallment,
+  getCurrentLedgerId, registerInstallment, updateInstallment, stopInstallment,
   loadInstallment, deleteInstallmentWithRecords,
 } from "../lib/api";
 import { useSubscriptions, useCurrentLedgerId, useCards, useIsOwner, useCategories, useInstallments, useTransactions } from "../hooks/useLiveData";
 import { fixedTotalForMonth, subscriptionScheduleLabel, chargedInMonth } from "../lib/subscriptions";
-import { installmentEditNotices, installmentMonthTotal, installmentPaidCount, planInstallmentEdit } from "../lib/installments";
+import { installmentEditNotices, installmentMonthTotal, installmentPaidCount, nextMonthStart, planInstallmentEdit } from "../lib/installments";
 import { errorMessage, UserError } from "../lib/errors";
 import { uuid } from "../lib/uid";
 import { catHex } from "../lib/categoryColor";
@@ -172,8 +172,14 @@ export default function Subscriptions() {
           editing={instEditing}
           onClose={() => setInstEditing(null)}
           onStop={async () => {
-            if (!confirm(`'${instEditing.inst.name}' 할부를 앞으로만 중단할까요? 이미 기록된 지출은 그대로 남아요.`)) return;
-            await deleteInstallment(instEditing.inst.id!);
+            const { inst, records } = await loadInstallment(instEditing.inst.id!);
+            const from = nextMonthStart(new Date());
+            const future = records.filter((r) => r.date >= from);
+            const sum = future.reduce((s, r) => s + r.amount, 0);
+            if (!confirm(future.length === 0
+              ? `'${inst.name}' 할부를 앞으로만 중단할까요? 이미 기록된 지출은 그대로 남아요.`
+              : `'${inst.name}' 할부를 앞으로만 중단할까요? 다음 달 이후 회차 ${future.length}건(합계 ${sum.toLocaleString()}원)은 지워지고, 이번 달까지의 지출은 그대로 남아요.`)) return;
+            await stopInstallment(inst.id!, from, { count: future.length, sum });
             setInstEditing(null);
           }}
           onDeleteAll={async () => {

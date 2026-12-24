@@ -36,7 +36,7 @@ const h = vi.hoisted(() => {
 });
 vi.mock("../src/lib/supabase", () => ({ supabase: h.supabase }));
 
-import { catchUpInstallments, deleteInstallment, deleteInstallmentWithRecords, deleteTransaction, registerInstallment } from "../src/lib/api";
+import { catchUpInstallments, deleteInstallmentWithRecords, deleteTransaction, registerInstallment, stopInstallment } from "../src/lib/api";
 import { useInstallments } from "../src/hooks/useLiveData";
 
 const form = { id: "I1", ledgerId: "L1", name: "TV", total: 90000, months: 3, startDate: "2026-11-10", category: "가전" };
@@ -74,10 +74,14 @@ test("기록 조회에 실패하면 보충을 중단한다(중복 생성 방지)
 });
 
 describe("삭제 실패는 오류로 알린다", () => {
-  test("앞으로만 중단 / 일반 거래", async () => {
+  test("일반 거래", async () => {
     h.state.fail = (op) => op === "delete";
-    await expect(deleteInstallment("I1")).rejects.toBeTruthy();
     await expect(deleteTransaction("T1")).rejects.toBeTruthy();
+  });
+  test("앞으로만 중단은 DB 함수 1회로 처리하고 오류를 던진다", async () => {
+    h.state.rpcError = { message: "x" };
+    await expect(stopInstallment("I1", "2027-01-01", { count: 2, sum: 20000 })).rejects.toBeTruthy();
+    expect(h.state.rpc).toEqual([["stop_installment", { p_id: "I1", p_from: "2027-01-01", p_expected_count: 2, p_expected_sum: 20000 }]]);
   });
   test("전부 삭제는 DB 함수 1회로 처리하고 오류를 던진다", async () => {
     h.state.rpcError = { message: "installment_changed" };

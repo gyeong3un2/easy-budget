@@ -1,11 +1,11 @@
-import { describe, test, expect, vi, beforeEach } from "vitest";
+import { describe, test, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import Subscriptions from "./Subscriptions";
 
 const { inst, records } = vi.hoisted(() => ({
   inst: { id: "I1", ledgerId: "L1", name: "냉장고", monthlyAmount: 10000, months: 5, startDate: "2026-09-10", category: "가전", cardId: null },
-  records: [1, 2, 3, 4].map((s) => ({ id: `T${s}`, installmentId: "I1", installmentSeq: s, amount: 10000 })),
+  records: [1, 2, 3, 4].map((s) => ({ id: `T${s}`, installmentId: "I1", installmentSeq: s, amount: 10000, date: `2026-${String(8 + s).padStart(2, "0")}-10` })),
 }));
 vi.mock("../hooks/useLiveData", () => ({
   useSubscriptions: () => [{ id: "S1", name: "넷플릭스", amount: 1, intervalMonths: 1, startDate: "2026-01-01" }],
@@ -14,10 +14,10 @@ vi.mock("../hooks/useLiveData", () => ({
 }));
 vi.mock("../lib/api", () => ({
   addSubscription: vi.fn(), updateSubscription: vi.fn(), deleteSubscription: vi.fn(), catchUpSubscriptions: vi.fn(),
-  getCurrentLedgerId: () => "L1", registerInstallment: vi.fn(), updateInstallment: vi.fn(), deleteInstallment: vi.fn(),
+  getCurrentLedgerId: () => "L1", registerInstallment: vi.fn(), updateInstallment: vi.fn(), stopInstallment: vi.fn(),
   loadInstallment: vi.fn(async () => ({ inst, records })), deleteInstallmentWithRecords: vi.fn(),
 }));
-import { deleteInstallment, deleteInstallmentWithRecords, registerInstallment, updateInstallment } from "../lib/api";
+import { stopInstallment, loadInstallment, deleteInstallmentWithRecords, registerInstallment, updateInstallment } from "../lib/api";
 
 const show = (state?: unknown) => render(<MemoryRouter initialEntries={[{ pathname: "/subscriptions", state }]}><Subscriptions /></MemoryRouter>);
 const openSheet = async () => { show({ installmentId: "I1" }); await screen.findByText("할부 수정"); };
@@ -45,10 +45,29 @@ describe("일반 멤버(방장 아님)", () => {
     await waitFor(() => expect(deleteInstallmentWithRecords).toHaveBeenCalledWith("I1", { count: 4, sum: 40000 }));
   });
   test("앞으로만 중단 실패는 시트에 남아 알린다", async () => {
-    vi.mocked(deleteInstallment).mockRejectedValueOnce({ message: "x" });
+    vi.mocked(stopInstallment).mockRejectedValueOnce({ message: "x" });
     await openSheet();
     fireEvent.click(screen.getByText("앞으로만 중단"));
     expect(await screen.findByRole("alert")).toHaveTextContent("처리하지 못했어요");
+  });
+});
+
+describe("앞으로만 중단", () => {
+  beforeEach(() => { vi.useFakeTimers({ now: new Date(2026, 11, 5), toFake: ["Date"] }); });
+  afterEach(() => { vi.useRealTimers(); });
+  const stop = async () => { await openSheet(); fireEvent.click(screen.getByText("앞으로만 중단")); await waitFor(() => expect(stopInstallment).toHaveBeenCalled()); };
+  test("다음 달 이후 회차가 없으면 예전과 같은 안내(이번 달 결제일 전 회차도 유지)", async () => {
+    await stop();
+    expect(confirmSpy).toHaveBeenCalledWith("'냉장고' 할부를 앞으로만 중단할까요? 이미 기록된 지출은 그대로 남아요.");
+    expect(stopInstallment).toHaveBeenCalledWith("I1", "2027-01-01", { count: 0, sum: 0 });
+  });
+  test("첫 결제일을 미뤄 미래로 간 회차는 건수·합계를 알리고 지운다", async () => {
+    const moved = ["2026-11-10", "2026-12-10", "2027-01-10", "2027-02-10"].map((date, i) => ({ ...records[i], date }));
+    vi.mocked(loadInstallment).mockResolvedValue({ inst, records: moved } as never);
+    await stop();
+    vi.mocked(loadInstallment).mockResolvedValue({ inst, records } as never);
+    expect(confirmSpy).toHaveBeenCalledWith(expect.stringMatching(/다음 달 이후 회차 2건\(합계 20,000원\)/));
+    expect(stopInstallment).toHaveBeenCalledWith("I1", "2027-01-01", { count: 2, sum: 20000 });
   });
 });
 

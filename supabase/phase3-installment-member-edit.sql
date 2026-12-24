@@ -10,8 +10,8 @@
 -- 호환성
 --   - 구버전 앱: 이 SQL을 먼저 적용해도 그대로 동작한다(정책이 넓어질 뿐, 구버전이 쓰는 요청은 막지 않음).
 --     단, 구버전의 "회차 1건 삭제 후 되살아남"과 "할부 수정 시 전부 재생성"은 앱을 갱신해야 사라진다.
---   - 새 앱을 먼저 배포하면: 할부 등록·"앞으로만 중단"·일반 결제는 동작한다.
---     할부 수정과 "기록까지 전부 삭제"는 함수가 없어 실패 안내가 뜨고 데이터는 바뀌지 않는다.
+--   - 새 앱을 먼저 배포하면: 할부 등록·일반 결제는 동작한다.
+--     할부 수정, "앞으로만 중단", "기록까지 전부 삭제"는 함수가 없어 실패 안내가 뜨고 데이터는 바뀌지 않는다.
 --     작성자·방장이 아닌 멤버의 회차 수정(함께한 사람·결제 상태)도 실패 안내가 뜬다.
 
 begin;
@@ -90,7 +90,32 @@ begin
   if v_done <> 1 then raise exception 'installment_partial'; end if;
 end $$;
 
--- 5) 할부 수정. 거래를 다시 만들지 않고 바뀐 항목만 고친다(함께한 사람·결제 상태는 손대지 않음).
+-- 5) 앞으로만 중단: p_from(앱 기준 다음 달 1일) 이후 회차만 지우고 원본을 지운다.
+--    나머지 기록은 FK(on delete set null)로 연결만 끊겨 일반 지출로 남는다.
+--    p_expected_*: 확인창에 보여준, 지워질 회차의 건수·합계.
+create or replace function stop_installment(
+  p_id uuid, p_from date, p_expected_count integer, p_expected_sum bigint
+) returns void language plpgsql security invoker set search_path = public as $$
+declare v_ledger uuid; v_count integer; v_sum bigint; v_done integer;
+begin
+  if p_from is null then raise exception 'invalid_from'; end if;
+  select "ledgerId" into v_ledger from installments where id = p_id for update;
+  if not found then raise exception 'installment_not_found'; end if;
+
+  select count(*), coalesce(sum(amount), 0) into v_count, v_sum
+    from transactions where "installmentId" = p_id and "ledgerId" = v_ledger and date >= p_from;
+  if v_count <> p_expected_count or v_sum <> p_expected_sum then raise exception 'installment_changed'; end if;
+
+  delete from transactions where "installmentId" = p_id and "ledgerId" = v_ledger and date >= p_from;
+  get diagnostics v_done = row_count;
+  if v_done <> v_count then raise exception 'installment_partial'; end if;
+
+  delete from installments where id = p_id;
+  get diagnostics v_done = row_count;
+  if v_done <> 1 then raise exception 'installment_partial'; end if;
+end $$;
+
+-- 6) 할부 수정. 거래를 다시 만들지 않고 바뀐 항목만 고친다(함께한 사람·결제 상태는 손대지 않음).
 --    p_amount_all / p_card_all: 금액·카드를 지난 기록까지 반영할지. 개월 수가 바뀌면 금액은 항상 전부.
 create or replace function update_installment_with_records(
   p_id uuid, p_name text, p_category text, p_months integer, p_start_date date,
@@ -134,6 +159,8 @@ begin
   if v_done + v_removed <> v_count then raise exception 'installment_partial'; end if;
 end $$;
 
+revoke all on function stop_installment(uuid, date, integer, bigint) from public, anon;
+grant execute on function stop_installment(uuid, date, integer, bigint) to authenticated;
 revoke all on function delete_installment_with_records(uuid, integer, bigint) from public, anon;
 grant execute on function delete_installment_with_records(uuid, integer, bigint) to authenticated;
 revoke all on function update_installment_with_records(uuid, text, text, integer, date, integer, uuid, boolean, boolean, integer, bigint) from public, anon;

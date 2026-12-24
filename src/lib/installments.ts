@@ -37,6 +37,12 @@ export function isInstallmentChargedIn(startDate: string, months: number, year: 
   return e >= 0 && e < months;
 }
 
+// 다음 달 1일(yyyy-mm-dd). 앱의 다른 월 계산처럼 기기 현지 시각 기준. 중단 시 이 날짜부터의 회차를 지운다.
+export function nextMonthStart(now: Date): string {
+  const d = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-01`;
+}
+
 export interface InstallmentForm { name: string; total: number; months: number; startDate: string; category: string; cardId?: string }
 export type EditScope = "remaining" | "all"; // 남은 회차만 / 지난 기록까지
 export type InstallmentRecord = Pick<Transaction, "amount" | "installmentSeq">;

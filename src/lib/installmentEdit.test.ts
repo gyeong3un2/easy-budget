@@ -1,5 +1,5 @@
-import { describe, test, expect } from "vitest";
-import { installmentEditNotices, installmentMonthTotal, installmentTotal, planInstallmentEdit } from "./installments";
+import { describe, test, expect, afterEach } from "vitest";
+import { installmentEditNotices, installmentMonthTotal, installmentTotal, nextMonthStart, planInstallmentEdit } from "./installments";
 import { Installment, Transaction } from "../types";
 
 const cur: Installment = { id: "I1", ledgerId: "L1", name: "냉장고", monthlyAmount: 10000, months: 5, startDate: "2026-09-10", category: "가전", cardId: "C1" };
@@ -47,4 +47,18 @@ test("이번 달 할부 합계는 기록된 금액 우선", () => {
   expect(installmentMonthTotal([cur], txs, 2026, 12)).toBe(7000);
   expect(installmentMonthTotal([cur], txs, 2027, 1)).toBe(10000);
   expect(installmentMonthTotal([cur], txs, 2027, 2)).toBe(0);
+});
+
+describe("nextMonthStart: 기기 현지 시각의 월 기준", () => {
+  const tz = process.env.TZ;
+  afterEach(() => { if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz; });
+  test.each([
+    ["Asia/Seoul", "2026-12-31T14:59:59Z", "2027-01-01"],          // 12/31 23:59 KST
+    ["Asia/Seoul", "2026-12-31T15:00:00Z", "2027-02-01"],          // 1/1 00:00 KST (UTC로는 아직 12월)
+    ["America/Los_Angeles", "2027-01-01T07:59:59Z", "2027-01-01"], // 12/31 23:59 PST (UTC로는 이미 1월)
+    ["Asia/Seoul", "2027-01-31T03:00:00Z", "2027-02-01"],          // 31일 → 짧은 달을 건너뛰지 않음
+  ])("%s %s → %s", (zone, at, want) => {
+    process.env.TZ = zone;
+    expect(nextMonthStart(new Date(at))).toBe(want);
+  });
 });

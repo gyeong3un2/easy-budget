@@ -360,11 +360,14 @@ export async function loadInstallment(id: string): Promise<{ inst: Installment; 
   if (tx.error) throw tx.error;
   return { inst: inst as Installment, records: (tx.data ?? []) as Transaction[] };
 }
-// 앞으로만 중단: 원본만 지운다. 기록된 거래는 연결이 끊긴 일반 지출로 남는다(FK on delete set null).
-export async function deleteInstallment(id: string) {
-  const { error } = await supabase.from("installments").delete().eq("id", id);
-  if (error) throw error;
+// 앞으로만 중단: from(다음 달 1일)부터의 회차와 원본을 DB 함수 1회로 지운다.
+// 그 전 기록은 연결이 끊긴 일반 지출로 남는다(FK on delete set null).
+export async function stopInstallment(id: string, from: string, expected: { count: number; sum: number }) {
+  const { error } = await supabase.rpc("stop_installment", {
+    p_id: id, p_from: from, p_expected_count: expected.count, p_expected_sum: expected.sum,
+  });
   touch();
+  if (error) throw error;
 }
 // 기록까지 전부 삭제: DB 함수 1회(트랜잭션)로 처리해 일부만 지워지지 않는다.
 export async function deleteInstallmentWithRecords(id: string, expected: { count: number; sum: number }) {
