@@ -1,15 +1,17 @@
 import { describe, test, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import Subscriptions from "./Subscriptions";
 
-const { inst, records } = vi.hoisted(() => ({
+const { inst, records, washer, lid } = vi.hoisted(() => ({
+  washer: { id: "I2", ledgerId: "L1", name: "세탁기", monthlyAmount: 11000, months: 5, startDate: "2026-09-10", category: "가전", cardId: null },
+  lid: { current: "L1" },
   inst: { id: "I1", ledgerId: "L1", name: "냉장고", monthlyAmount: 10000, months: 5, startDate: "2026-09-10", category: "가전", cardId: null },
   records: [1, 2, 3, 4].map((s) => ({ id: `T${s}`, installmentId: "I1", installmentSeq: s, amount: 10000, date: `2026-${String(8 + s).padStart(2, "0")}-10` })),
 }));
 vi.mock("../hooks/useLiveData", () => ({
   useSubscriptions: () => [{ id: "S1", name: "넷플릭스", amount: 1, intervalMonths: 1, startDate: "2026-01-01" }],
-  useInstallments: () => [inst], useTransactions: () => records, useCurrentLedgerId: () => "L1",
+  useInstallments: () => [inst, washer], useTransactions: () => records, useCurrentLedgerId: () => lid.current,
   useCards: () => [{ id: "C1", name: "신한" }], useCategories: () => [{ name: "가전" }], useIsOwner: () => false,
 }));
 vi.mock("../lib/api", () => ({
@@ -20,6 +22,7 @@ vi.mock("../lib/api", () => ({
 import { stopInstallment, loadInstallment, deleteInstallmentWithRecords, registerInstallment, updateInstallment } from "../lib/api";
 
 const show = (state?: unknown) => render(<MemoryRouter initialEntries={[{ pathname: "/subscriptions", state }]}><Subscriptions /></MemoryRouter>);
+const view = (state?: unknown) => <MemoryRouter initialEntries={[{ pathname: "/subscriptions", state }]}><Subscriptions /></MemoryRouter>;
 const openSheet = async () => { show({ installmentId: "I1" }); await screen.findByText("할부 수정"); };
 const totalInput = () => screen.getByDisplayValue("50,000");
 const setTotal = (v: string) => { fireEvent.focus(totalInput()); const el = totalInput(); fireEvent.change(el, { target: { value: v } }); fireEvent.blur(el); };
@@ -113,4 +116,93 @@ test("할부 추가: 연속 탭은 1회만, 실패 후 재시도는 같은 id", 
   const [a, b] = vi.mocked(registerInstallment).mock.calls.map((c) => c[0].id);
   expect(a).toBe(b);
   expect(a).toMatch(/^[0-9a-f-]{36}$/);
+});
+
+describe("응답이 늦는 망에서 할부 열기", () => {
+  type Loaded = Awaited<ReturnType<typeof loadInstallment>>;
+  const pending: Record<string, { ok: (v: Loaded) => void; fail: (e: unknown) => void }> = {};
+  const alertSpy = vi.spyOn(window, "alert").mockImplementation(() => {});
+  const all: Record<string, unknown> = { I1: { inst, records }, I2: { inst: washer, records: [] } };
+  const reply = (id: string) => act(async () => pending[id].ok(all[id] as Loaded));
+  beforeEach(() => {
+    lid.current = "L1";
+    vi.mocked(loadInstallment).mockImplementation((id) => new Promise((ok, fail) => { pending[id] = { ok, fail }; }));
+  });
+  afterEach(() => { vi.mocked(loadInstallment).mockImplementation(async () => ({ inst, records }) as unknown as Loaded); });
+
+  test.each([["I2", "I1"], ["I1", "I2"]])("연달아 누르면 응답 순서(%s 먼저)와 관계없이 마지막에 누른 할부에 저장된다", async (first, second) => {
+    show();
+    fireEvent.click(screen.getByText("세탁기"));
+    fireEvent.click(screen.getByText("냉장고"));
+    await reply(first); await reply(second);
+    expect(screen.getByDisplayValue("냉장고")).toBeInTheDocument();
+    expect(screen.queryByDisplayValue("세탁기")).toBeNull();
+    fireEvent.click(screen.getByText("저장"));
+    await reply("I1");
+    await waitFor(() => expect(updateInstallment).toHaveBeenCalled());
+    const [target, form] = vi.mocked(updateInstallment).mock.calls[0];
+    expect([target.id, form.name]).toEqual(["I1", "냉장고"]);
+  });
+  test("누른 직후 '추가'를 누르면 늦은 응답을 버리고 새 할부로 등록한다", async () => {
+    show();
+    fireEvent.click(screen.getByText("냉장고"));
+    fireEvent.click(screen.getByText("추가"));
+    fireEvent.change(screen.getByPlaceholderText("예: 아이폰15"), { target: { value: "TV" } });
+    fireEvent.change(screen.getByPlaceholderText("0"), { target: { value: "90000" } });
+    await reply("I1");
+    expect(screen.getByText("할부 추가")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("저장"));
+    await waitFor(() => expect(registerInstallment).toHaveBeenCalledWith(expect.objectContaining({ name: "TV", total: 90000 })));
+    expect(updateInstallment).not.toHaveBeenCalled();
+  });
+  test("'추가' 시트를 닫은 뒤 온 응답으로 시트가 열리지 않는다", async () => {
+    show();
+    fireEvent.click(screen.getByText("냉장고"));
+    fireEvent.click(screen.getByText("추가"));
+    fireEvent.click(document.querySelector(".fixed.inset-0")!);
+    await waitFor(() => expect(screen.queryByText("할부 추가")).toBeNull());
+    await reply("I1");
+    expect(screen.queryByText("할부 수정")).toBeNull();
+  });
+  test("가계부를 바꾼 뒤 온 응답과 오류는 버린다", async () => {
+    const { rerender } = show();
+    fireEvent.click(screen.getByText("냉장고"));
+    lid.current = "L2"; rerender(view());
+    await reply("I1");
+    expect(screen.queryByText("할부 수정")).toBeNull();
+    fireEvent.click(screen.getByText("냉장고"));
+    lid.current = "L1"; rerender(view());
+    await act(async () => pending.I1.fail(new Error("x")));
+    expect(alertSpy).not.toHaveBeenCalled();
+  });
+  test("'할부 관리'로 들어온 자동 열기도 다른 할부를 누르면 버린다", async () => {
+    show({ installmentId: "I1" });
+    await waitFor(() => expect(loadInstallment).toHaveBeenCalledWith("I1"));
+    fireEvent.click(screen.getByText("세탁기"));
+    await reply("I2"); await reply("I1");
+    expect(screen.getByDisplayValue("세탁기")).toBeInTheDocument();
+    expect(screen.queryByDisplayValue("냉장고")).toBeNull();
+  });
+  test("기다리는 동안 누른 줄에 표시하고, 응답이 오면 없앤다", async () => {
+    show();
+    const row = screen.getByText("냉장고").closest("button")!;
+    fireEvent.click(row);
+    expect(row).toHaveAttribute("aria-busy", "true");
+    await reply("I1");
+    expect(row).toHaveAttribute("aria-busy", "false");
+  });
+  test("저장 중 닫고 다른 할부를 열면, 늦게 끝난 저장이 새 시트를 닫지 않는다", async () => {
+    let done = () => {};
+    vi.mocked(updateInstallment).mockImplementationOnce(() => new Promise((r) => { done = () => r(undefined); }));
+    show();
+    fireEvent.click(screen.getByText("냉장고")); await reply("I1");
+    fireEvent.click(screen.getByText("저장")); await reply("I1");
+    await waitFor(() => expect(updateInstallment).toHaveBeenCalled());
+    fireEvent.click(document.querySelector(".fixed.inset-0")!);
+    await waitFor(() => expect(screen.queryByText("할부 수정")).toBeNull());
+    fireEvent.click(screen.getByText("세탁기"));
+    await act(async () => done());
+    await reply("I2");
+    expect(screen.getByDisplayValue("세탁기")).toBeInTheDocument();
+  });
 });

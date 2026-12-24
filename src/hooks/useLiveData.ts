@@ -53,7 +53,12 @@ function useTable<T>(table: string, ledgerId: string | null, orderCol?: string, 
       let q = supabase.from(table).select("*").eq("ledgerId", ledgerId);
       if (orderCol) q = q.order(orderCol, { ascending: orderAsc });
       const { data, error } = await q;
-      if (!alive || error) return; // 조회 실패 시 보이던 목록을 빈 목록으로 바꾸지 않는다
+      if (!alive) return;
+      if (error) {
+        // 같은 가계부에서 이미 읽어 둔 목록만 유지한다. 전환 직후라면 이전 가계부 목록을 비운다.
+        setRows((tableCache.get(key) as T[]) ?? []);
+        return;
+      }
       const arr = (data as T[]) ?? [];
       tableCache.set(key, arr);
       setRows(arr);

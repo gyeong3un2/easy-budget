@@ -109,16 +109,43 @@ export async function listTransactions(ledgerId: string): Promise<Transaction[]>
     .eq("ledgerId", ledgerId).order("date", { ascending: false });
   return data ?? [];
 }
+// 등록 id별로 저장을 시도한(응답을 못 받아 서버에 남았을 수 있는) 종류. 성공하면 지운다.
+const attempted = new Map<string, Set<"tx" | "installment">>();
+function markAttempt(id: string, kind: "tx" | "installment") {
+  attempted.set(id, (attempted.get(id) ?? new Set()).add(kind));
+}
+// 같은 등록을 다른 종류(일반/할부)로 다시 저장할 때, 앞서 저장됐을 수 있는 것을 먼저 지운다.
+// 지우기를 먼저 해야 도중에 실패하거나 시트를 닫아도 2건이 되지 않는다. 실패하면 던지고, 재시도하면 이어서 정리한다.
+async function clearOtherAttempt(id: string, other: "tx" | "installment") {
+  const kinds = attempted.get(id);
+  if (!kinds?.has(other)) return;
+  if (other === "tx") await deleteTransaction(id);
+  else {
+    const found = await loadInstallment(id).catch((e) => {
+      if ((e as Error).message === "installment_not_found") return null; // 앞선 시도가 저장되지 않았음
+      throw e;
+    });
+    if (found) await deleteInstallmentWithRecords(id, { count: found.records.length, sum: found.records.reduce((s, r) => s + r.amount, 0) });
+  }
+  kinds.delete(other);
+}
+
 // id를 넘기면 같은 id로 다시 저장해도 1건만 남는다(응답 유실 후 재시도 대비).
 export async function addTransaction(t: Omit<Transaction, "createdAt">) {
+  if (t.id) {
+    await clearOtherAttempt(t.id, "installment");
+    markAttempt(t.id, "tx");
+  }
   const { error } = await supabase.from("transactions").insert(t);
   if (error?.code === "23505" && t.id) {
     // 앞선 시도가 이미 저장됨 → 그 사이 고친 내용만 맞춘다. (undefined는 전송에서 빠지므로 null로)
     const { id, ...rest } = t;
     await updateTransaction(id!, { ...rest, cardId: t.cardId ?? null, settlement: t.settlement ?? null } as unknown as Partial<Transaction>);
+    attempted.delete(id!);
     return;
   }
   if (error) throw error;
+  if (t.id) attempted.delete(t.id);
   touch();
 }
 // RLS로 거부되면 오류 없이 0건이 되므로 결과 건수까지 확인한다.
@@ -436,6 +463,8 @@ export async function catchUpInstallments(ledgerId: string): Promise<void> {
 // 할부 등록: installment 저장 + 즉시 밀린 회차 보충.
 // id는 등록 1회마다 클라이언트가 만든다. 같은 id로 다시 저장하면 원본은 1건으로 유지된다.
 export async function registerInstallment(f: InstallmentForm & { id: string; ledgerId: string }): Promise<string> {
+  await clearOtherAttempt(f.id, "tx");
+  markAttempt(f.id, "installment");
   const monthlyAmount = Math.round(f.total / f.months);
   const { error } = await supabase.from("installments")
     .insert({ id: f.id, ledgerId: f.ledgerId, name: f.name, monthlyAmount, months: f.months, startDate: f.startDate, category: f.category, cardId: f.cardId ?? null });
@@ -448,9 +477,11 @@ export async function registerInstallment(f: InstallmentForm & { id: string; led
     const plan = planInstallmentEdit(inst, records, f, { amountTouched: monthlyAmount !== inst.monthlyAmount, amountScope: "all", cardScope: "all" });
     if (plan.amountChanged || plan.cardChanged || plan.monthsChanged || plan.startChanged || f.name !== inst.name || f.category !== inst.category) {
       await updateInstallment(inst, f, plan);
+      attempted.delete(f.id);
       return f.id;
     }
   }
   await catchUpAfterSave(f.ledgerId);
+  attempted.delete(f.id);
   return f.id;
 }
